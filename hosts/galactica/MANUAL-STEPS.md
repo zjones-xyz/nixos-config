@@ -2265,8 +2265,8 @@ creates `/tank/arm` as a plain directory on tank's root dataset.
    those keys by hand doesn't stick. Every other key stays ARM's to edit in that
    file. The API key comes from sops, and a key missing from
    `secrets/galactica.yaml` fails activation:
-   1. [ ] Get a free key at <https://www.omdbapi.com/apikey.aspx>.
-   2. [ ] `sops secrets/galactica.yaml` and add it under `arm: omdbApiKey:`.
+   1. [x] Get a free key at <https://www.omdbapi.com/apikey.aspx>.
+   2. [x] `sops secrets/galactica.yaml` and add it under `arm: omdbApiKey:`.
    3. [ ] Switch, then check `grep -E '^(RIPMETHOD|SKIP_TRANSCODE|METADATA_PROVIDER):' /tank/appdata/arm/config/arm.yaml`.
    To change the key later, edit sops, switch, then
    `sudo systemctl restart docker-arm`; a secret change alone doesn't restart it.
