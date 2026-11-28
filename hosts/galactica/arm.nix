@@ -28,9 +28,21 @@ let
     METADATA_PROVIDER = "omdb"; # movies and shows; TMDB is movies only
   };
 
+  # tank's datasets use native ZFS mounts, which systemd has no .mount units
+  # for, so RequiresMountsFor can't see them; check the mountpoints directly.
+  requireTankMounts = pkgs.writeShellScript "arm-require-tank-mounts" ''
+    for m in /tank/appdata ${mediaDir}; do
+      ${lib.getExe' pkgs.util-linux "mountpoint"} -q "$m" \
+        || { echo "$m is not mounted; refusing to start ARM on the root disk" >&2; exit 1; }
+    done
+  '';
+
+  # Runs after start, not before: on a fresh appDir ARM only writes arm.yaml
+  # once it is up. The ripper reads the file anew for each disc.
   setManagedKeys = pkgs.writeShellScript "arm-set-managed-keys" ''
     set -euo pipefail
-    [ -f ${armYaml} ] || exit 0 # first start: ARM writes the default, next start sets keys
+    for _ in $(seq 60); do [ -f ${armYaml} ] && break; sleep 2; done
+    [ -f ${armYaml} ] || { echo "ARM never wrote ${armYaml}" >&2; exit 1; }
     OMDB_API_KEY=$(cat ${config.sops.secrets."arm/omdbApiKey".path}) \
       ${lib.getExe pkgs.yq-go} -i \
       '. *= ${builtins.toJSON managedKeys} | .OMDB_API_KEY = strenv(OMDB_API_KEY)' \
@@ -56,13 +68,14 @@ in
     "d ${mediaDir}/music 0755 ${uid} ${gid} - -"
   ];
 
-  # Same degraded-boot guard as memos.nix: don't rip onto empty mountpoints.
-  systemd.services.docker-arm.unitConfig.RequiresMountsFor = [
-    appDir
-    mediaDir
-  ];
-  # Re-applied on every start, so a hand edit to these keys doesn't stick.
-  systemd.services.docker-arm.serviceConfig.ExecStartPre = lib.mkAfter [ "${setManagedKeys}" ];
+  # Fail closed if tank didn't import: never rip onto the root disk.
+  systemd.services.docker-arm = {
+    requires = [ "zfs-mount.service" ];
+    after = [ "zfs-mount.service" ];
+    serviceConfig.ExecStartPre = lib.mkBefore [ "${requireTankMounts}" ];
+    # Re-applied on every start, so a hand edit to these keys doesn't stick.
+    serviceConfig.ExecStartPost = [ "${setManagedKeys}" ];
+  };
 
   virtualisation.oci-containers.containers.arm = {
     inherit image;
