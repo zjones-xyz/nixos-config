@@ -2259,7 +2259,7 @@ creates `/tank/arm` as a plain directory on tank's root dataset.
    ✅ 2026-11-28: container up, drive detected, login page served with a valid cert.
 5. [x] **Change the admin password.** Upstream ships `admin` / `password`.
    Change it in ARM's UI on first login.
-6. [ ] **OMDb key into sops — before the next switch.** `arm.nix` writes
+6. [x] **OMDb key into sops — before the next switch.** `arm.nix` writes
    `RIPMETHOD`, `SKIP_TRANSCODE`, `METADATA_PROVIDER` and `OMDB_API_KEY` into
    `/tank/appdata/arm/config/arm.yaml` on every container start, so editing
    those keys by hand doesn't stick. Every other key stays ARM's to edit in that
@@ -2267,9 +2267,10 @@ creates `/tank/arm` as a plain directory on tank's root dataset.
    `secrets/galactica.yaml` fails activation:
    1. [x] Get a free key at <https://www.omdbapi.com/apikey.aspx>.
    2. [x] `sops secrets/galactica.yaml` and add it under `arm: omdbApiKey:`.
-   3. [ ] Switch, then check `grep -E '^(RIPMETHOD|SKIP_TRANSCODE|METADATA_PROVIDER):' /tank/appdata/arm/config/arm.yaml`.
+   3. [x] Switch, then check `grep -E '^(RIPMETHOD|SKIP_TRANSCODE|METADATA_PROVIDER):' /tank/appdata/arm/config/arm.yaml`.
    To change the key later, edit sops, switch, then
    `sudo systemctl restart docker-arm`; a secret change alone doesn't restart it.
+   ✅ 2026-11-28: switched; the three keys read `mkv` / `true` / `omdb`.
    `APPRISE` (ntfy) is still a hand edit: it points at
    `/etc/arm/config/apprise.yaml`, whose `NTFY_*` keys take the topic and URL.
 7. [ ] **MakeMKV key.** ARM fetches the free beta key itself. If you've bought
