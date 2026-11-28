@@ -2275,12 +2275,16 @@ creates `/tank/arm` as a plain directory on tank's root dataset.
    `/etc/arm/config/apprise.yaml`, whose `NTFY_*` keys take the topic and URL.
 7. [ ] **MakeMKV key.** ARM fetches the free beta key itself. If you've bought
    one, put it in `MAKEMKV_PERMA_KEY`; that stops the beta-key refresh.
-8. [ ] **Test rip.** Insert a DVD, then a Blu-ray. Each should appear as a job
+8. [x] **Test rip.** Insert a DVD, then a Blu-ray. Each should appear as a job
    in the UI within a minute and land in `/tank/arm/media/completed/`. If
    nothing happens, `docker exec arm ls -l /dev/sr0 /dev/sg*` shows whether
    the container sees the drive. ⚠ UHD discs need LibreDrive-capable firmware on the drive.
+   ✅ 2026-11-28: owner's test rip works.
 9. [ ] **Get rips into the library.** `completed/` is not a library path, so
    nothing picks rips up automatically. Move them by hand into
    `/tank/media_staging/jellyfin`, or use Radarr's manual import.
+   Later, owner's intent: open file access to `tank/arm` from other machines
+   (an NFS export or SMB share), so rips can be fetched without SSH. Not yet
+   scoped.
 10. [ ] **Dashboard.** Confirm the `ARM` entry in Media Management renders
     (`sh-automatic-ripping-machine.png`) and its status dot is green.
