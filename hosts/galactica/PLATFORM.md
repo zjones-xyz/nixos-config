@@ -2010,9 +2010,9 @@ the fix is still in the BIOS, not in Nix.
 router as a sync replica), the NFS server memory-alpha mounts, and the
 acquisition half of the media stack. There is no idle window to suspend into.
 
-### 13e. Eight things independently wake a sleeping disk on this host
+### 13e. Nine things independently wake a sleeping disk on this host
 
-Written as the test any spin-down had to survive — all eight, or it looks like
+Written as the test any spin-down had to survive — all nine, or it looks like
 it worked for half an hour and then quietly stops. ⭐ Since 2026-10-29 it is the
 *reason* the array spins rather than a list to clear: three are fixed hours, one
 lives on another machine, none is cheap to move. Kept because most are facts
@@ -2102,7 +2102,7 @@ means answering them again.
    library. The first two were already implicit in §13d's scan caveat; the third
    is new, and it is a separate dataset, so no amount of metadata on the special
    vdev serves a content read from it.
-   > ⚠ The hardest of the seven to reason about, because the access does not
+   > ⚠ The hardest of the nine to reason about, because the access does not
    > appear in galactica's own process list — the waking process is on another
    > machine. `nfsstat -s` on the server and the client's own timers are where it
    > shows. #155 also makes the mount `wanted` rather than `required`, so
@@ -2134,6 +2134,11 @@ means answering them again.
    > ages down to an idle pool on its own — which is why §13f is still the
    > change that would let `tank` sleep, and why the limits are a retention
    > policy rather than a spin-down.
+
+9. **The Automatic Ripping Machine**, whenever a disc goes in — #272. Its job
+   DB and state live on `tank/appdata/arm`, the SSD mirror, but `/tank/arm`'s
+   raw, transcode and completed trees are on the spinners, so a rip writes bulk
+   sequential data to `tank` for as long as it runs.
 
 ⚠ **The ATA standby timer is volatile.** `hdparm -S` does not survive a power
 cycle or a controller reset. That was the second reason the durable answer for
