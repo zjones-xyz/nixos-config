@@ -63,6 +63,14 @@ the exact set and the overrides each one carries.
 app-only inputs twice a week and opens an `[all] Bump app inputs` PR.
 Merging and switching stay manual.
 
+It also moves Opera, which isn't on the lane. nixpkgs dropped it, and the
+`opera-flake` input is unmaintained, so `flake.nix` overrides that flake's
+`.deb` with its own `version` and `hash`. Opera's CDN keeps only a handful
+of recent builds, so a hand-set pin 404s within weeks.
+`.github/scripts/opera-bump.sh` picks the newest version directory on the
+CDN that has a Linux `.deb`, never older than the pin, and rewrites both
+lines. The PR body says when it moved.
+
 Because herdr is on every host, each bump changes every host's Home Manager
 profile, servers and Pis included:
 

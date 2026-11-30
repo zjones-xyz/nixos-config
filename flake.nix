@@ -283,8 +283,8 @@
               # opera-flake's pinned deb (129.0.5823.65) 404s — Opera's CDN
               # only serves a handful of recent stable builds and the flake
               # hasn't re-run its own update.sh since that commit. Override
-              # to a live build; this pin rots too, and bites on the first
-              # rebuild after the cached .deb is garbage-collected.
+              # to a live build. update-apps.yml moves this pin via
+              # .github/scripts/opera-bump.sh, which edits these lines.
               operaBrowser = opera-flake.packages.x86_64-linux.opera.overrideAttrs (_old: rec {
                 version = "141.0.6089.33";
                 src = nixpkgs.legacyPackages.x86_64-linux.fetchurl {
