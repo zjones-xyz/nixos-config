@@ -331,6 +331,12 @@ in
     package = pkgs.jdk21;
   };
 
+  # ── Go toolchain ────────────────────────────────────────────────────────────
+  # Release nixpkgs, like Java above: a toolchain, not an app-lane app.
+  # `go install` lands in ~/go/bin, which HM's module doesn't put on PATH.
+  programs.go.enable = true;
+  home.sessionPath = [ "${config.home.homeDirectory}/go/bin" ];
+
   # ── kitty: launch zsh directly, not the login shell ─────────────────────────
   # Login shell stays bash (predictable non-interactive `ssh z@host cmd`
   # semantics — interactive-zsh.nix) and interactive bash execs into zsh
