@@ -68,7 +68,7 @@ in
     # building it from source became unfeasible starting with its 12.x line.
     floorp-bin
     claude-code
-    antigravity
+    antigravity-ide
     # Google's terminal coding agent, the CLI counterpart to claude-code
     # above — nixpkgs' own npm-sourced build (gemini-cli-bin, the prebuilt
     # binary variant, also exists but isn't used here for the same
