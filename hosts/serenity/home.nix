@@ -97,6 +97,12 @@
     package = pkgs.jdk25;
   };
 
+  # ── Go toolchain ────────────────────────────────────────────────────────────
+  # Release nixpkgs, like Java above: a toolchain, not an app-lane app.
+  # `go install` lands in ~/go/bin, which HM's module doesn't put on PATH.
+  programs.go.enable = true;
+  home.sessionPath = [ "${config.home.homeDirectory}/go/bin" ];
+
   # sops' age identity for this Mac. Without this, sops falls back to probing
   # default locations (~/.ssh/id_ed25519, etc.) and fails to decrypt anything
   # this admin key is a recipient for.
