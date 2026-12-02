@@ -976,7 +976,7 @@ Steps 1–2 verified that version; 3–5 re-verify the wrapper.
        The loop ends with `Could not find certificate from <stdin>`; that
        is end of file, not an error.
 4. [x] Repeat step 2 through the wrapper.
-5. [ ] Spot-check things Orca spawns, which now start inside the same mount
+5. [x] Spot-check things Orca spawns, which now start inside the same mount
        namespace: open a file dialog, and a link that goes through
        `xdg-open` (e.g. Help → a wiki link). Both should behave as before.
 
@@ -986,7 +986,8 @@ archive-mode VP: a proxy-mode VP announces the real printer's serial, so Orca
 treats the two as one device and connects to the printer directly.
 The bwrap wrapper was verified on pegasus on 2026-12-02: 6 certs inside the
 namespace, ending with Bambuddy's CA (`DC:D0:0A:…:5A:5A`), and Orca
-connects to the virtual printer.
+connects to the virtual printer. File dialogs and `xdg-open` links work as
+before.
 
 ## #186 HushMic — verify after the next switch
 
