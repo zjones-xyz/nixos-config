@@ -3,7 +3,8 @@ name: Bump app inputs
 # Apps on the unstable lane update only when flake.lock moves, so this bumps
 # the app-only inputs on a schedule and opens a PR. nixpkgs-apps reaches every
 # host (herdr), so each bump is fleet-wide. Never nixpkgs, the kernel or
-# service inputs — those stay hand-bumped. Policy: docs/NIXPKGS-APPS.md.
+# service inputs — those stay hand-bumped. Also moves flake.nix's Opera pin.
+# Policy: docs/NIXPKGS-APPS.md.
 on:
   schedule:
     - cron: "17 6 * * 1,4" # Mon + Thu, 06:17 UTC
@@ -45,6 +46,14 @@ jobs:
       - name: Update app inputs
         run: nix flake update nixpkgs-apps zen-browser opera-flake claude-desktop-debian kimi-cli hermes-agent gputaskman
 
+      # opera-flake's own .deb pin is stale, so flake.nix overrides it, and
+      # Opera's CDN drops a build within weeks. The new .deb is an uncached
+      # fixed-output drv, so "Uncached after bump" downloads it and checks the hash.
+      - name: Bump pinned Opera
+        run: |
+          .github/scripts/opera-bump.sh >/tmp/opera.txt
+          cat /tmp/opera.txt
+
       # A PR opened with the default GITHUB_TOKEN does not trigger nix-check.yml,
       # so the same evaluation runs here before the PR exists.
       - name: Evaluate
@@ -72,6 +81,9 @@ jobs:
           `nixpkgs-apps` also carries herdr for every host, so switch the
           rest of the fleet too (the Pis per their DEPLOY.md).
           BODY
+            if [ -s /tmp/opera.txt ]; then
+              printf '\nOpera pin in flake.nix: %s.\n' "$(cat /tmp/opera.txt)"
+            fi
             if [ -s /tmp/uncached.md ]; then
               printf '\n### ⚠ Newly built locally\n\n'
               printf 'A switch builds these after this bump and did not before (compared\n'
