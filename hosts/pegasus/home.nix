@@ -1,4 +1,4 @@
-{ config, osConfig, pkgs, lib, claudeDesktop, askimoDesktop, zenBrowser, operaBrowser, kimiCli, hermesAgent, pkgsApps, withBambuddyCa, ... }:
+{ config, osConfig, pkgs, lib, claudeDesktop, askimoDesktop, zenBrowser, operaBrowser, kimiCli, hermesAgent, pkgsApps, ... }:
 
 let
   # Built against pkgsApps, the nixpkgs Orca comes from, so the plugin's
@@ -311,14 +311,27 @@ in
     # this host's NVIDIA GPU (nixpkgs#522161) — keep it.
     (pkgsApps.bambu-studio.override { withNvidiaGLWorkaround = true; })
     # No GL workaround (its Zink route regresses Orca; DECISIONS.md), but its
-    # WebKit pages render black on NVIDIA without this one variable. The
-    # Bambuddy CA is baked into the package; the variable is a thin wrapper.
-    (pkgs.symlinkJoin {
-      inherit (pkgsApps.orca-slicer) name meta;
-      paths = [ (withBambuddyCa "OrcaSlicer" pkgsApps.orca-slicer) ];
+    # WebKit pages render black on NVIDIA without this one variable.
+    # Bambuddy's CA: Orca's network plugin trusts printers only via the
+    # printer.cer under its compiled-in resources dir, so bwrap binds a patched
+    # copy over it and the cached package is kept (DECISIONS.md, MANUAL-STEPS §#166).
+    (let
+      orca = pkgsApps.orca-slicer;
+      cer = "${orca}/share/OrcaSlicer/cert/printer.cer";
+      patchedCer = pkgs.runCommand "orca-printer.cer" { } ''
+        cat ${cer} > $out
+        [ -z "$(tail -c1 $out)" ] || echo >> $out
+        cat ${../../certs/bambuddy-vp-ca.crt} >> $out
+      '';
+    in pkgs.symlinkJoin {
+      inherit (orca) name meta;
+      paths = [ orca ];
       nativeBuildInputs = [ pkgs.makeWrapper ];
       postBuild = ''
-        wrapProgram $out/bin/orca-slicer --set WEBKIT_DISABLE_DMABUF_RENDERER 1
+        rm $out/bin/orca-slicer
+        makeWrapper ${pkgs.bubblewrap}/bin/bwrap $out/bin/orca-slicer \
+          --add-flags "--dev-bind / / --ro-bind ${patchedCer} ${cer} -- ${orca}/bin/orca-slicer" \
+          --set WEBKIT_DISABLE_DMABUF_RENDERER 1
       '';
     })
   ];
