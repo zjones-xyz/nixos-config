@@ -1,4 +1,4 @@
-{ config, osConfig, pkgs, lib, claudeDesktop, askimoDesktop, zenBrowser, operaBrowser, kimiCli, hermesAgent, pkgsApps, withBambuddyCa, ... }:
+{ config, osConfig, pkgs, lib, claudeDesktop, askimoDesktop, zenBrowser, operaBrowser, kimiCli, hermesAgent, pkgsApps, ... }:
 
 let
   # Built against pkgsApps, the nixpkgs Orca comes from, so the plugin's
@@ -93,7 +93,17 @@ in
     # not worth the trust trade for a client that's also just a browser tab
     # away. Same call as Brain.fm below: web app via firefox/chrome.
 
-    pkgsApps.discord
+    # NVDEC (libnvcuvid) segfaults Discord's renderer mid-call, so it's masked
+    # inside Discord's sandbox only; video falls back to software (OpenH264),
+    # NVENC goes with it (MANUAL-STEPS.md §21). bwrap refuses to mount over a
+    # symlink, hence resolving the real driver file at launch.
+    (pkgsApps.discord.override {
+      buildFHSEnv = args: pkgsApps.buildFHSEnv (args // {
+        extraBwrapArgs = [
+          ''--ro-bind /dev/null "$(${pkgs.coreutils}/bin/readlink -f /run/opengl-driver/lib/libnvcuvid.so.1)"''
+        ];
+      });
+    })
     pkgsApps.ferdium
     pkgsApps.signal-desktop
     pkgsApps.slack
@@ -301,14 +311,27 @@ in
     # this host's NVIDIA GPU (nixpkgs#522161) — keep it.
     (pkgsApps.bambu-studio.override { withNvidiaGLWorkaround = true; })
     # No GL workaround (its Zink route regresses Orca; DECISIONS.md), but its
-    # WebKit pages render black on NVIDIA without this one variable. The
-    # Bambuddy CA is baked into the package; the variable is a thin wrapper.
-    (pkgs.symlinkJoin {
-      inherit (pkgsApps.orca-slicer) name meta;
-      paths = [ (withBambuddyCa "OrcaSlicer" pkgsApps.orca-slicer) ];
+    # WebKit pages render black on NVIDIA without this one variable.
+    # Bambuddy's CA: Orca's network plugin trusts printers only via the
+    # printer.cer under its compiled-in resources dir, so bwrap binds a patched
+    # copy over it and the cached package is kept (DECISIONS.md, MANUAL-STEPS §#166).
+    (let
+      orca = pkgsApps.orca-slicer;
+      cer = "${orca}/share/OrcaSlicer/cert/printer.cer";
+      patchedCer = pkgs.runCommand "orca-printer.cer" { } ''
+        cat ${cer} > $out
+        [ -z "$(tail -c1 $out)" ] || echo >> $out
+        cat ${../../certs/bambuddy-vp-ca.crt} >> $out
+      '';
+    in pkgs.symlinkJoin {
+      inherit (orca) name meta;
+      paths = [ orca ];
       nativeBuildInputs = [ pkgs.makeWrapper ];
       postBuild = ''
-        wrapProgram $out/bin/orca-slicer --set WEBKIT_DISABLE_DMABUF_RENDERER 1
+        rm $out/bin/orca-slicer
+        makeWrapper ${pkgs.bubblewrap}/bin/bwrap $out/bin/orca-slicer \
+          --add-flags "--dev-bind / / --ro-bind ${patchedCer} ${cer} -- ${orca}/bin/orca-slicer" \
+          --set WEBKIT_DISABLE_DMABUF_RENDERER 1
       '';
     })
   ];
@@ -320,6 +343,12 @@ in
     enable = true;
     package = pkgs.jdk21;
   };
+
+  # ── Go toolchain ────────────────────────────────────────────────────────────
+  # Release nixpkgs, like Java above: a toolchain, not an app-lane app.
+  # `go install` lands in ~/go/bin, which HM's module doesn't put on PATH.
+  programs.go.enable = true;
+  home.sessionPath = [ "${config.home.homeDirectory}/go/bin" ];
 
   # ── kitty: launch zsh directly, not the login shell ─────────────────────────
   # Login shell stays bash (predictable non-interactive `ssh z@host cmd`
