@@ -10,7 +10,7 @@ Dates are UTC.
 
 ## 1. System
 
-⚠ **Pending the install survey** (MANUAL-STEPS §#NNN step 6). The rows below
+⚠ **Pending the install survey** (MANUAL-STEPS §#288 step 6). The rows below
 are what's known before install.
 
 | Item | Value |

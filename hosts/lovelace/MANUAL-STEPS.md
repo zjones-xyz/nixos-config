@@ -3,7 +3,7 @@
 Owner steps that config can't do. Pending items are numbered checkboxes;
 history stays prose.
 
-## #NNN Induction — from memtest to first unattended reboot
+## #288 Induction — from memtest to first unattended reboot
 
 The PR that adds this host brings these steps. Steps 1–4 come before
 anything is installed.
