@@ -319,6 +319,9 @@ in
       orca = pkgsApps.orca-slicer;
       cer = "${orca}/share/OrcaSlicer/cert/printer.cer";
       patchedCer = pkgs.runCommand "orca-printer.cer" { } ''
+        # Else bwrap would cover a printer.cer Orca no longer reads.
+        grep -rqF "${orca}/share/OrcaSlicer" ${orca}/bin \
+          || { echo "orca-slicer: binary no longer names ${orca}/share/OrcaSlicer" >&2; exit 1; }
         cat ${cer} > $out
         [ -z "$(tail -c1 $out)" ] || echo >> $out
         cat ${../../certs/bambuddy-vp-ca.crt} >> $out

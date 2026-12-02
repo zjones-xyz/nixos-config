@@ -1936,6 +1936,14 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   Only the cert and the wrapper build (seconds). Inside the namespace
   `printer.cer` has 6 certs, the last being Bambuddy's CA (checked by hand,
   MANUAL-STEPS §#166 step 3; the build only concatenates the files).
+  *Build-time guard (added after #286):* the cert's build fails unless a file
+  in Orca's `bin/` names `<orca>/share/OrcaSlicer`. A missing `printer.cer`
+  already fails it (`cat`), and bwrap refuses to start if the mount target
+  is gone. The one silent case is a future Orca that stops reading from the
+  FHS path (e.g. built without `SLIC3R_FHS`). bwrap would then cover a file
+  nothing reads, and the CA would be gone with no error until `code=-1`.
+  Checked in a cloud session: it passes on 2.4.2. Against a stand-in package
+  whose binary lacks the path, it fails with "binary no longer names …".
   *Cost:* Orca and everything it spawns (xdg-open, file dialogs, browsers it
   launches) run in a private mount namespace that is otherwise a full view of
   `/`. Unprivileged user namespaces must stay enabled on pegasus.
