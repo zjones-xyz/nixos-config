@@ -1934,7 +1934,8 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   `home.nix` now wraps the cached `pkgsApps.orca-slicer`: `bin/orca-slicer`
   runs `bwrap --dev-bind / / --ro-bind <patched printer.cer> <orca>/…/printer.cer`.
   Only the cert and the wrapper build (seconds). Inside the namespace
-  `printer.cer` has 6 certs, the last being Bambuddy's CA (verified at build).
+  `printer.cer` has 6 certs, the last being Bambuddy's CA (checked by hand,
+  MANUAL-STEPS §#166 step 3; the build only concatenates the files).
   *Cost:* Orca and everything it spawns (xdg-open, file dialogs, browsers it
   launches) run in a private mount namespace that is otherwise a full view of
   `/`. Unprivileged user namespaces must stay enabled on pegasus.

@@ -955,8 +955,8 @@ slice and no swap-monitored cgroups.
 `home.nix` wraps the cached `pkgsApps.orca-slicer`: `bin/orca-slicer` runs it
 under `bwrap`, which bind-mounts a copy of `printer.cer` with
 `certs/bambuddy-vp-ca.crt` appended over the package's own. Without it,
-connecting to a Bambuddy virtual printer fails with `code=-1`. Until the
-`feat/orca-bwrap-bambuddy-ca` change, `flake.nix`'s `withBambuddyCa` appended
+connecting to a Bambuddy virtual printer fails with `code=-1`. Until
+#286, `flake.nix`'s `withBambuddyCa` appended
 the CA inside the package instead, which compiled Orca locally on every bump.
 Steps 1–2 verified that version; 3–5 re-verify the wrapper.
 
