@@ -1,4 +1,4 @@
-# lovelace — manual steps
+# lovelace-exp — manual steps
 
 Owner steps that config can't do. Pending items are numbered checkboxes;
 history stays prose.
@@ -8,7 +8,7 @@ history stays prose.
 The PR that adds this host brings these steps. Steps 1–4 come before
 anything is installed.
 
-⚠ **The NanoKVM is the fleet's only one.** It stays on lovelace until step 13
+⚠ **The NanoKVM is the fleet's only one.** It stays on lovelace-exp until step 13
 passes. After that, the only way to unlock is initrd SSH on port 2222.
 
 ### Before install
@@ -54,7 +54,7 @@ passes. After that, the only way to unlock is initrd SSH on port 2222.
    ```bash
    nix-shell -p git --run 'git clone -b feat/lovelace-host https://github.com/zjones-xyz/nixos-config'
    cd nixos-config
-   sudo nix --experimental-features 'nix-command flakes' run github:nix-community/disko -- --mode disko ./hosts/lovelace/disko.nix
+   sudo nix --experimental-features 'nix-command flakes' run github:nix-community/disko -- --mode disko ./hosts/lovelace-exp/disko.nix
    ```
 8. [ ] Run `sudo nixos-generate-config --no-filesystems --root /mnt`. Fold
    its module lists into `hardware-configuration.nix`. Replace the fake UUIDs
@@ -67,7 +67,7 @@ passes. After that, the only way to unlock is initrd SSH on port 2222.
     sudo mkdir -p /mnt/etc/secrets/initrd
     sudo ssh-keygen -t ed25519 -N "" -f /mnt/etc/secrets/initrd/ssh_host_ed25519_key
     ```
-11. [ ] Run `sudo nixos-install --flake .#lovelace`. Unmount the ISO in the
+11. [ ] Run `sudo nixos-install --flake .#lovelace-exp`. Unmount the ISO in the
     NanoKVM, then reboot. If it's left mounted, the board can boot back into
     the installer instead of the SSD.
 12. [ ] Commit steps 6–9 to the branch. Push from pegasus, since the installer
@@ -80,17 +80,17 @@ passes. After that, the only way to unlock is initrd SSH on port 2222.
     this works.
 14. [ ] Set up sops:
     - Get the host key with `ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub`.
-    - Add `&lovelace` and a `secrets/lovelace.yaml` creation rule to
-      `.sops.yaml` (admin, admin-pegasus, lovelace).
+    - Add `&lovelace-exp` and a `secrets/lovelace-exp.yaml` creation rule to
+      `.sops.yaml` (admin, admin-pegasus, lovelace-exp).
     - Create the file directly, as galactica did. There is no placeholder to
       `updatekeys`.
-15. [ ] Add a DHCP reservation and the AdGuard rewrite `lovelace.internal`, as
-    a `[lovelace/dns/dhcp]` PR.
+15. [ ] Add a DHCP reservation and the AdGuard rewrite `lovelace-exp.internal`, as
+    a `[lovelace-exp/dns/dhcp]` PR.
 
 ### Deploying from then on
 
 Build on pegasus, not on the A9 (DECISIONS.md §3):
 
 ```bash
-nixos-rebuild switch --flake .#lovelace --target-host z@lovelace.internal --sudo
+nixos-rebuild switch --flake .#lovelace-exp --target-host z@lovelace-exp.internal --sudo
 ```

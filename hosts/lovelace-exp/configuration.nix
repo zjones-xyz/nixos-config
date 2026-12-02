@@ -8,7 +8,7 @@
     ../../modules/nixos/luks-remote-unlock.nix
   ];
 
-  networking.hostName = "lovelace";
+  networking.hostName = "lovelace-exp";
   # DHCP reservation on the router is the source of truth for the address.
   networking.networkmanager.enable = true;
 
@@ -28,7 +28,7 @@
   homelab.smart.monitor = true;
 
   # ── sops-nix ──────────────────────────────────────────────────────────────
-  # No secrets yet, so no secrets/lovelace.yaml and no .sops.yaml rule: both
+  # No secrets yet, so no secrets/lovelace-exp.yaml and no .sops.yaml rule: both
   # are created after first boot with the real host key (MANUAL-STEPS.md).
   sops.age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
 

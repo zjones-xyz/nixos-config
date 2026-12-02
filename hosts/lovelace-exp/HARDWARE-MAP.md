@@ -1,4 +1,4 @@
-# lovelace — hardware map
+# lovelace-exp — hardware map
 
 What is in the box. Naming and labelling rules live in
 `docs/DISK-LABELLING.md`. Serials are masked (`*` plus the last four

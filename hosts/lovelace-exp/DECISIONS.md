@@ -1,4 +1,4 @@
-# lovelace — decision log
+# lovelace-exp — decision log
 
 Each entry gives **decision → alternatives → rationale.** The companion
 documents are `HARDWARE-MAP.md` (what is in the box) and `MANUAL-STEPS.md`
@@ -11,7 +11,13 @@ Dates are UTC.
 ## 1. Name and role: an x86 canary first, Home Assistant later
 
 **lovelace** follows the computing-pioneer names the Pi canaries already use
-(hopper, hamilton). The host runs the fleet's shared base (`common.nix`,
+(hopper, hamilton). The **`-exp`** suffix marks the host as experimental:
+nothing on it is relied on yet. When it gets a production loadout, it will be
+renamed to plain `lovelace`, probably with a reinstall. That means a new
+hostname, flake attribute, `hosts/` directory, sops file and rule (a reinstall
+also brings a new host key), DNS rewrite and DHCP reservation.
+
+The host runs the fleet's shared base (`common.nix`,
 `btrfs-snapshots.nix`, `luks-remote-unlock.nix`) and almost nothing else. It
 gets switched first on `[all] …` flake-pin bumps.
 
@@ -55,7 +61,7 @@ is built yet.
 
 ## 4. Deferred until after first boot: sops file, monitoring, Tailscale
 
-- `secrets/lovelace.yaml` and its `.sops.yaml` rule wait for the real host
+- `secrets/lovelace-exp.yaml` and its `.sops.yaml` rule wait for the real host
   key, as galactica's did. Nothing needs a secret yet.
 - `beszel-agent` and `scrutiny-collector` need per-host tokens from sops.
 - `tailscale.nix` is shaped like hopper's exit node, so importing it as-is
