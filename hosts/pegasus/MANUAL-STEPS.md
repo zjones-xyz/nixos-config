@@ -952,25 +952,42 @@ slice and no swap-monitored cgroups.
 
 ## #166 Bambuddy's CA in OrcaSlicer's `printer.cer`
 
-`flake.nix`'s `withBambuddyCa` appends `certs/bambuddy-vp-ca.crt` to the
-`printer.cer` inside `pkgsApps.orca-slicer`. Without it, connecting to a
-Bambuddy virtual printer fails with `code=-1`. OrcaSlicer no longer comes from the
-binary cache: the next switch compiles it locally.
+`home.nix` wraps the cached `pkgsApps.orca-slicer`: `bin/orca-slicer` runs it
+under `bwrap`, which bind-mounts a copy of `printer.cer` with
+`certs/bambuddy-vp-ca.crt` appended over the package's own. Without it,
+connecting to a Bambuddy virtual printer fails with `code=-1`. Until
+#286, `flake.nix`'s `withBambuddyCa` appended
+the CA inside the package instead, which compiled Orca locally on every bump.
+Steps 1–2 verified that version; 3–5 re-verify the wrapper.
 
 1. [x] Switch, then check the last entry is `CN=Virtual Printer CA …` with the
-       fingerprint Bambuddy shows:
-       ```sh
-       cer=$(dirname "$(readlink -f "$(which orca-slicer)")")/../share/OrcaSlicer/cert/printer.cer
-       while openssl x509 -noout -subject -sha256 -fingerprint; do :; done < "$cer"
-       ```
+       fingerprint Bambuddy shows (old in-package append).
 2. [x] Connect OrcaSlicer to a virtual printer and confirm it no longer fails
        with `code=-1`. This goes through open-bamboo-networking (§29), which
        checks the printer against this same `printer.cer`.
+3. [x] Switch. The patched file is visible only inside the wrapper's
+       namespace, so check it there:
+       ```sh
+       w=$(readlink -f "$(which orca-slicer)")
+       read -r bw patched cer < <(awk '/^exec/ { gsub(/"/, ""); print $2, $7, $8 }' "$w")
+       "$bw" --dev-bind / / --ro-bind "$patched" "$cer" -- sh -c \
+         'while openssl x509 -noout -subject -sha256 -fingerprint; do :; done < "$1"' _ "$cer"
+       ```
+       The loop ends with `Could not find certificate from <stdin>`; that
+       is end of file, not an error.
+4. [x] Repeat step 2 through the wrapper.
+5. [x] Spot-check things Orca spawns, which now start inside the same mount
+       namespace: open a file dialog, and a link that goes through
+       `xdg-open` (e.g. Help → a wiki link). Both should behave as before.
 
 Verified on pegasus with VP-queue (queue mode, .97): OBN logs `insecure=0`
 and `mqtt connect callback rc=0 (accepted)`. Test with a queue- or
 archive-mode VP: a proxy-mode VP announces the real printer's serial, so Orca
 treats the two as one device and connects to the printer directly.
+The bwrap wrapper was verified on pegasus on 2026-12-02: 6 certs inside the
+namespace, ending with Bambuddy's CA (`DC:D0:0A:…:5A:5A`), and Orca
+connects to the virtual printer. File dialogs and `xdg-open` links work as
+before.
 
 ## #186 HushMic — verify after the next switch
 
@@ -1203,7 +1220,7 @@ fixed-output derivations with new uncached outputs (docs/NIXPKGS-APPS.md
        not list `prebuild.service`. (`MemoryHigh` was 12G until #260.)
 5. [ ] Confirm a desktop notification reaches the Dux session ("pegasus
        prebuild ready" or "failed") while you're logged in.
-6. [ ] If a build hits the 16G cap (OrcaSlicer, Bambu Studio or codex), the
+6. [ ] If a build hits the 16G cap (Bambu Studio or codex), the
        log shows "OOM at 2 jobs x 4 cores" and a 1 × 2 retry. Only if that is
        killed too do you get one "out of memory" notification. Either way
        `systemctl status prebuild` must not say `oom-kill`.
@@ -1222,7 +1239,7 @@ fake `memory.pressure`.
        (`restartIfChanged = false` keeps it), it still has the old 12G
        `MemoryHigh`: `prebuild stop`, then `prebuild now -f`.
 2. [ ] Check `systemctl show prebuild -p MemoryHigh` reads `infinity`.
-3. [ ] On the next big build (codex until #252 lands, OrcaSlicer, Bambu
+3. [ ] On the next big build (codex until #252 lands, Bambu
        Studio), watch
        `cat /sys/fs/cgroup/prebuild.slice/prebuild.service/memory.pressure`.
        Then read the log, `/var/lib/prebuild/<branch>.log`. It should end
