@@ -698,19 +698,23 @@ game fits at all.
 
 To try, roughly cheapest-first:
 
-1. [ ] After the switch that masks `libnvcuvid`, fully quit and relaunch
-   Discord (tray → Quit; an already-running instance keeps the old sandbox).
-   During a call with a share running, confirm the mask took. The shim
-   shows up under the driver's own path, so compare inodes: in
+1. [ ] Confirm the shim is the `libnvcuvid` Discord loads. The 30+ minute
+   share is done (see the #290 update above); this check and the CPU watch
+   are what's left. After a switch, fully quit and relaunch Discord
+   (tray → Quit; an already-running instance keeps the old sandbox). During
+   a call with a share running, compare inodes, since the shim shows up
+   under the driver's own path: in
    `f=$(readlink -f /run/opengl-driver/lib/libnvcuvid.so.1); p=$(pgrep -f 'Discord-wrapped --type=renderer' | head -1); grep -F "$f" /proc/$p/maps | awk '{print $5; exit}'; stat -c %i "$f"`
-   the two numbers differ, or the first is empty. Then do a 30+ minute
-   share and check `coredumpctl list | grep -i discord` for new entries.
-   Before blaming NVDEC for one, run `coredumpctl info <pid>`: only a top
-   frame in `libnvcuvid` means the mask failed. Discord crashes for other
-   reasons too. Both dumps from 2026-12-04 20:36 (1.0.168, at switch time)
-   were in `discord_krisp.node` and `discord_utils.node`.
+   the two numbers differ, or the first is empty. Run it in a normal
+   terminal as `z`. From a sandbox such as Claude Desktop's, `/proc/$p/maps`
+   can't be read, so the first number comes out empty and looks like a pass.
    Watch CPU while sharing: decoding runs on the CPU (encoding is back on
    NVENC since #290).
+   If Discord crashes later (`coredumpctl list | grep -i discord`), run
+   `coredumpctl info <pid>` before blaming NVDEC: only a top frame in
+   `libnvcuvid` means the mask failed. Discord crashes for other reasons
+   too. Both dumps from 2026-12-04 20:36 (1.0.168, during a shutdown) were
+   in `discord_krisp.node` and `discord_utils.node`.
 2. [ ] Only if the crashes continue with the mask in place: try Vesktop
    (it decodes through Chromium's own path, not Discord's voice module)
    without installing: `nix run nixpkgs#vesktop`, sign in, then
