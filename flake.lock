@@ -8,11 +8,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795514048,
-        "narHash": "sha256-sKjMpQG8w73wdtzCPigyhGg9FoKVyx61WpZSJr5fZIc=",
+        "lastModified": 1796260909,
+        "narHash": "sha256-WUtH7li+hVuxTMNzpdDsXj88pgcJwsGfRNhiQGLXPHI=",
         "ref": "refs/heads/main",
-        "rev": "d036c9f092af5c2f7fff673f9602f53a5f83043f",
-        "revCount": 1541,
+        "rev": "62aafc662269785f4e148a58cb177c3d96c1cd2a",
+        "revCount": 1553,
         "type": "git",
         "url": "https://github.com/aaddrick/claude-desktop-debian.git"
       },
@@ -227,11 +227,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1795711194,
-        "narHash": "sha256-cuSrq9J62+MtI1JPHhiFEPmfgjrF6/WPOzSLR9J/cr4=",
+        "lastModified": 1796364178,
+        "narHash": "sha256-Tak3zApmxsQguf6VqbT6rftMBLf3AdOkaKgaVkbCN+U=",
         "ref": "refs/heads/main",
-        "rev": "92cef0fc3f310c1952ddf82b7f18331f47cdc44d",
-        "revCount": 76951,
+        "rev": "e62e699f4db35896c7a58e82941c4a294f88372e",
+        "revCount": 81661,
         "type": "git",
         "url": "https://github.com/NousResearch/hermes-agent.git"
       },
@@ -485,10 +485,10 @@
     },
     "nixpkgs-apps": {
       "locked": {
-        "lastModified": 1795234589,
-        "narHash": "sha256-f/VVvxf5RsQgWVhUtefoca5ktVg0DA2bnkMOcmSnozo=",
+        "lastModified": 1796087880,
+        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
         "ref": "nixos-unstable",
-        "rev": "2786a2a72088ecf32aea5b3ec52099e6a7cff78f",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
         "shallow": true,
         "type": "git",
         "url": "https://github.com/NixOS/nixpkgs.git"
@@ -880,11 +880,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795668840,
-        "narHash": "sha256-hZTHT7oXTrxXi36tKUN4G0lElMgnHQ1nVEV02qxXRZ0=",
+        "lastModified": 1796363145,
+        "narHash": "sha256-rYZ4KHkH0lZ2DwjIs4u0PXpBbghWrs7CzouBMz5zQ/Q=",
         "ref": "refs/heads/main",
-        "rev": "abbd61739b1d73fe0c2c4413143efb9ccafea59e",
-        "revCount": 1377,
+        "rev": "14997099cea2696c3b2e7a986e48f562739cf07a",
+        "revCount": 1392,
         "type": "git",
         "url": "https://github.com/0xc000022070/zen-browser-flake.git"
       },

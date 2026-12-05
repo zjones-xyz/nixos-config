@@ -36,8 +36,8 @@ stay consistent. This file documents the repo's structure and patterns.
 - **`.github/scripts/`** — scripts the workflows run that are too long to
   inline, e.g. `lane-uncached.sh` for `update-apps.yml`.
 - **`certs/`** — public certificates more than one host trusts (e.g.
-  `bambuddy-vp-ca.crt`, appended to OrcaSlicer's `printer.cer` on pegasus and
-  serenity). Certificates only, never keys.
+  `bambuddy-vp-ca.crt`, appended to OrcaSlicer's `printer.cer` on serenity and,
+  inside a bwrap wrapper, on pegasus). Certificates only, never keys.
 - **`docs/<topic>.md`** — fleet-wide documentation that belongs to no single host
   (e.g. `DISK-LABELLING.md`, the physical disk naming and cable-labelling
   convention; `DISK-DRAWER.md`, unassigned spare disks; `BACKUP.md`, which host

@@ -4,6 +4,8 @@ let
   # Built against pkgsApps, the nixpkgs Orca comes from, so the plugin's
   # libstdc++/OpenSSL match the process that dlopens it.
   openBambooNetworking = pkgsApps.callPackage ../../pkgs/open-bamboo-networking.nix { };
+  # Orca 2.5 keys the plugin by its AA.BB.CC series (02.03.00), not the build.
+  orcaPluginSeries = lib.substring 0 8 openBambooNetworking.pluginVersion;
 in
 {
   imports = [
@@ -324,6 +326,9 @@ in
       orca = pkgsApps.orca-slicer;
       cer = "${orca}/share/OrcaSlicer/cert/printer.cer";
       patchedCer = pkgs.runCommand "orca-printer.cer" { } ''
+        # Else bwrap would cover a printer.cer Orca no longer reads.
+        grep -rqF "${orca}/share/OrcaSlicer" ${orca}/bin \
+          || { echo "orca-slicer: binary no longer names ${orca}/share/OrcaSlicer" >&2; exit 1; }
         cat ${cer} > $out
         [ -z "$(tail -c1 $out)" ] || echo >> $out
         cat ${../../certs/bambuddy-vp-ca.crt} >> $out
@@ -548,23 +553,25 @@ in
   # Bambu's stock network plugin aborts Orca 2.4.2 at startup (DECISIONS.md).
   # Orca dlopens plugins/libbambu_networking_<network_plugin_version>.so from
   # its data dir, so the open build is linked there and OrcaSlicer.conf is
-  # pointed at it. Orca owns that file, so only these keys are set, and only
-  # once it exists. Run book: MANUAL-STEPS.md §29.
-  xdg.configFile = lib.listToAttrs (map (so: {
-    name = "OrcaSlicer/plugins/${so}";
+  # pointed at it. Both use the series name: Orca renames anything else at
+  # startup. Orca owns the conf, so only these keys are set, and only once it
+  # exists. Run book: MANUAL-STEPS.md §29.
+  xdg.configFile = lib.mapAttrs' (link: so: {
+    name = "OrcaSlicer/plugins/${link}";
     value.source = "${openBambooNetworking}/plugins/${so}";
-  }) [
-    "libbambu_networking_${openBambooNetworking.pluginVersion}.so"
-    "libBambuSource.so"
-    "liblive555.so"
-  ]);
+  }) {
+    "libbambu_networking_${orcaPluginSeries}.so" =
+      "libbambu_networking_${openBambooNetworking.pluginVersion}.so";
+    "libBambuSource.so" = "libBambuSource.so";
+    "liblive555.so" = "liblive555.so";
+  };
 
   home.activation.orcaNetworkPlugin = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     conf="${config.xdg.configHome}/OrcaSlicer/OrcaSlicer.conf"
     if [ -f "$conf" ]; then
       tmp=$(mktemp)
       # network_plugin_skipped_versions is a ';'-joined string, not an array.
-      ${pkgs.jq}/bin/jq --arg v "${openBambooNetworking.pluginVersion}" '
+      ${pkgs.jq}/bin/jq --arg v "${orcaPluginSeries}" '
         .app.installed_networking = "true"
         | .app.network_plugin_version = $v
         | .app.network_plugin_remind_later = "true"
