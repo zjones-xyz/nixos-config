@@ -1984,7 +1984,16 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   `home.nix` now wraps the cached `pkgsApps.orca-slicer`: `bin/orca-slicer`
   runs `bwrap --dev-bind / / --ro-bind <patched printer.cer> <orca>/…/printer.cer`.
   Only the cert and the wrapper build (seconds). Inside the namespace
-  `printer.cer` has 6 certs, the last being Bambuddy's CA (verified at build).
+  `printer.cer` has 6 certs, the last being Bambuddy's CA (checked by hand,
+  MANUAL-STEPS §#166 step 3; the build only concatenates the files).
+  *Build-time guard (added after #286):* the cert's build fails unless a file
+  in Orca's `bin/` names `<orca>/share/OrcaSlicer`. A missing `printer.cer`
+  already fails it (`cat`), and bwrap refuses to start if the mount target
+  is gone. The one silent case is a future Orca that stops reading from the
+  FHS path (e.g. built without `SLIC3R_FHS`). bwrap would then cover a file
+  nothing reads, and the CA would be gone with no error until `code=-1`.
+  Checked in a cloud session: it passes on 2.4.2. Against a stand-in package
+  whose binary lacks the path, it fails with "binary no longer names …".
   *Cost:* Orca and everything it spawns (xdg-open, file dialogs, browsers it
   launches) run in a private mount namespace that is otherwise a full view of
   `/`. Unprivileged user namespaces must stay enabled on pegasus.
@@ -1994,3 +2003,21 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   configurable CA path, or the namespace breaks something Orca spawns.
   GUI check: MANUAL-STEPS §#166 steps 3–5. serenity is unaffected
   (`modules/darwin/slicer-certs.nix` patches the cask in place).
+- **OrcaSlicer 2.5.3 (#278); its network plugin linked under the series
+  name, 2026-12-05.** On 2.4.2 the print dialog opened once and never again
+  after being closed. This was wxWidgets #27215: a reused modal dialog stops
+  appearing after its first use, and Orca reuses its print dialog. Forcing
+  X11 and running without bwrap made no difference. nixpkgs' 2.5.3 patches
+  its wxWidgets for this, and with #278 it reopens every time. nixos-26.11
+  ships 2.4.2 unpatched, so Orca stays on the lane past the 26.11 move.
+  2.5 stores the plugin as its `AA.BB.CC` series (`02.03.00`) and at startup
+  renames a build-named file (`…_02.03.00.99.so`) to the series name. Left
+  alone, that and the activation script would undo each other on every
+  switch and launch. So `home.nix` links OBN's `02.03.00.99` build as
+  `libbambu_networking_02.03.00.so` and sets `network_plugin_version` to
+  `02.03.00`. The library still reports `02.03.00.99`, and Orca compares only
+  the series. 2.5.3 still whitelists `02.03.00` (its `V0203` ABI). OBN stays
+  at 2.2.0, which builds against #278's lane. Upstream has 2.4.1 for later.
+  *Revisit:* 2.5 has a per-printer "HTTPS CA File" that writes its own
+  `printer.cer` with extra CAs. It might replace the bwrap wrapper (entry
+  above), but it's untested here.
