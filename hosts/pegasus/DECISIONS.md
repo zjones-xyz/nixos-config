@@ -1476,8 +1476,8 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
     regression above). Setting just that variable fixed it — Wizard and 3D
     viewport both confirmed. Applied as a `symlinkJoin` + `wrapProgram` wrapper
     in `home.nix` rather than `overrideAttrs`, so the cached build is reused
-    instead of compiling Orca locally. (#166's CA append will force a local
-    build anyway; fold the variable into that `overrideAttrs` then if simpler.)
+    instead of compiling Orca locally. (The same wrapper now also carries
+    #166's CA; see "Bambuddy's CA via a bwrap bind-mount" below.)
   - **OrcaSlicer 2.4.2 aborts at startup once Bambu's stock network plugin is
     installed** (`free(): invalid size`, on Wayland and X11). First diagnosed
     as 2.3's data dir — wrong: a fresh data dir launched once, Orca downloaded
@@ -1524,7 +1524,7 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   reach Bambu), and `obn.conf` is left to the plugin, which writes it on first
   launch.
   Note that OBN verifies printer TLS against the slicer's own
-  `cert/printer.cer`, so the Bambuddy CA append (#166) still applies.
+  `cert/printer.cer`, so the Bambuddy CA (#166) still has to land there.
   Validated here: the package builds, and upstream's `probe_plugin` loads it
   (version `02.03.00.99`, all 108 + 21 ABI symbols present). Not yet run
   inside Orca: MANUAL-STEPS §29.
@@ -1640,9 +1640,9 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   `claude-desktop-debian` twice a week and opens a PR. Merging and switching
   stay manual. `nixpkgs`, the kernel and service inputs stay out of it.
   *Cost of each bump:* `nixpkgs-apps` also carries things pegasus builds
-  itself. OrcaSlicer recompiles locally whenever a bump moves it, because
-  the Bambuddy CA append (#166) is an `overrideAttrs`. Bambu Studio is
-  unfree and overridden, so it compiles locally too. open-bamboo-networking
+  itself. OrcaSlicer no longer does: the Bambuddy CA (#166) is a bwrap
+  wrapper over the cached build (entry below). Bambu Studio is
+  unfree and overridden, so it compiles locally. open-bamboo-networking
   and HushMic build against the same input. Budget that time at switch. A newer
   Signal, Slack or Discord can also upgrade its profile on first run, so
   rolling back past a bump may leave the app unable to open it.
@@ -1923,3 +1923,51 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   *Desktop:* 16G of a 64 GB host is still the hard bound, as before.
   `MemoryHigh` was never what protected the session; it only slowed the
   build.
+
+- **Bambuddy's CA via a bwrap bind-mount, not an `overrideAttrs`,
+  2026-12-02.** Orca's network plugin (OBN) trusts printers only via
+  `printer.cer` in Orca's resources dir, and `SLIC3R_FHS` compiles that dir
+  into the binary as `<orca>/share/OrcaSlicer`. No env var, `SSL_CERT_FILE` or
+  system CA store reaches it, and a `symlinkJoin` copy is never read. So the
+  old `withBambuddyCa` patched the file inside the package, which changed
+  Orca's hash and recompiled it locally on every `nixpkgs-apps` bump.
+  `home.nix` now wraps the cached `pkgsApps.orca-slicer`: `bin/orca-slicer`
+  runs `bwrap --dev-bind / / --ro-bind <patched printer.cer> <orca>/…/printer.cer`.
+  Only the cert and the wrapper build (seconds). Inside the namespace
+  `printer.cer` has 6 certs, the last being Bambuddy's CA (checked by hand,
+  MANUAL-STEPS §#166 step 3; the build only concatenates the files).
+  *Build-time guard (added after #286):* the cert's build fails unless a file
+  in Orca's `bin/` names `<orca>/share/OrcaSlicer`. A missing `printer.cer`
+  already fails it (`cat`), and bwrap refuses to start if the mount target
+  is gone. The one silent case is a future Orca that stops reading from the
+  FHS path (e.g. built without `SLIC3R_FHS`). bwrap would then cover a file
+  nothing reads, and the CA would be gone with no error until `code=-1`.
+  Checked in a cloud session: it passes on 2.4.2. Against a stand-in package
+  whose binary lacks the path, it fails with "binary no longer names …".
+  *Cost:* Orca and everything it spawns (xdg-open, file dialogs, browsers it
+  launches) run in a private mount namespace that is otherwise a full view of
+  `/`. Unprivileged user namespaces must stay enabled on pegasus.
+  *Runner-up:* patch OBN's `bambu_ca_bundle_path()` to honour an env var and
+  set it in the wrapper. That is upstreamable and needs no namespace, but it
+  carries a source patch on OBN. *Revisit if* upstream OBN or Orca gains a
+  configurable CA path, or the namespace breaks something Orca spawns.
+  GUI check: MANUAL-STEPS §#166 steps 3–5. serenity is unaffected
+  (`modules/darwin/slicer-certs.nix` patches the cask in place).
+- **OrcaSlicer 2.5.3 (#278); its network plugin linked under the series
+  name, 2026-12-05.** On 2.4.2 the print dialog opened once and never again
+  after being closed. This was wxWidgets #27215: a reused modal dialog stops
+  appearing after its first use, and Orca reuses its print dialog. Forcing
+  X11 and running without bwrap made no difference. nixpkgs' 2.5.3 patches
+  its wxWidgets for this, and with #278 it reopens every time. nixos-26.11
+  ships 2.4.2 unpatched, so Orca stays on the lane past the 26.11 move.
+  2.5 stores the plugin as its `AA.BB.CC` series (`02.03.00`) and at startup
+  renames a build-named file (`…_02.03.00.99.so`) to the series name. Left
+  alone, that and the activation script would undo each other on every
+  switch and launch. So `home.nix` links OBN's `02.03.00.99` build as
+  `libbambu_networking_02.03.00.so` and sets `network_plugin_version` to
+  `02.03.00`. The library still reports `02.03.00.99`, and Orca compares only
+  the series. 2.5.3 still whitelists `02.03.00` (its `V0203` ABI). OBN stays
+  at 2.2.0, which builds against #278's lane. Upstream has 2.4.1 for later.
+  *Revisit:* 2.5 has a per-printer "HTTPS CA File" that writes its own
+  `printer.cer` with extra CAs. It might replace the bwrap wrapper (entry
+  above), but it's untested here.
