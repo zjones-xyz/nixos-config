@@ -2,10 +2,12 @@
 
 let
   motdDir = "/var/lib/smartd-motd";
+  ntfyUrl = config.homelab.smart.ntfyUrl;
+  ntfySend = pkgs.callPackage ../../pkgs/ntfy-send.nix { };
 
   # Runs as nixpkgs' smartd-notify.sh "mailer". The mail on stdin repeats
   # smartd's SMARTD_* environment, so it is drained and dropped.
-  motdHook = pkgs.writeShellScriptBin "smartd-motd-hook" ''
+  motdHook = pkgs.writeShellScriptBin "smartd-motd-hook" (''
     PATH=${lib.makeBinPath [ pkgs.coreutils pkgs.gnused ]}
     cat > /dev/null
 
@@ -17,9 +19,14 @@ let
     key="$(printf '%s-%s' "$SMARTD_DEVICE" "$SMARTD_FAILTYPE" | tr -c 'A-Za-z0-9-' '_')"
 
     mkdir -p ${motdDir}
-    printf '⚠ SMART %s: %s (first %s, last %s)\n' \
-      "$disk" "$msg" "$first" "$(date +%F)" > "${motdDir}/$key"
-  '';
+    line="$(printf '⚠ SMART %s: %s (first %s, last %s)' \
+      "$disk" "$msg" "$first" "$(date +%F)")"
+    printf '%s\n' "$line" > "${motdDir}/$key"
+  '' + lib.optionalString (ntfyUrl != null) ''
+
+    printf '%s' "$line" | ${ntfySend}/bin/ntfy-send ${lib.escapeShellArg ntfyUrl} \
+      "SMART ${config.networking.hostName}: $disk" high warning
+  '');
 in
 {
   # ── SMART tooling, fleet-wide ───────────────────────────────────────────────
@@ -55,6 +62,16 @@ in
       Results surface through the attributes Scrutiny already collects (a long
       test that hits bad sectors moves 197/198) and the drive's self-test log,
       so a host shipping to the Scrutiny hub has somewhere a person looks.
+    '';
+  };
+
+  options.homelab.smart.ntfyUrl = lib.mkOption {
+    type = lib.types.nullOr lib.types.str;
+    default = null;
+    example = "https://ntfy.monitor.zjones.dev/disks";
+    description = ''
+      ntfy topic URL that smartd warnings are also pushed to, on top of the
+      login message. null pushes nothing. Only meaningful with `monitor = true`.
     '';
   };
 
@@ -96,8 +113,4 @@ in
       security.pam.services.sshd.rules.session.motd.settings.motd_dir = motdDir;
     })
   ];
-
-  # ⟨Follow-up: also route smartd alerts to ntfy, from motdHook above (it is
-  # notifications.mail.mailer now). Not wired yet — the cross-host ntfy URL is
-  # unverified, and a guessed endpoint fails silently.⟩
 }

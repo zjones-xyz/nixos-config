@@ -410,6 +410,20 @@
     interval = "weekly";
   };
 
+  # ── Disk/pool alerts → ntfy (memory-alpha), topic `disks` ──────────────────
+  # The special vdev is a 3-way mirror of commodity SSDs: losing it loses tank,
+  # so the first failure must reach a phone, not wait for an SSH login.
+  # smartd pushes from smart.nix; ZED uses its own built-in ntfy notifier.
+  # Anonymous publish, no token — DECISIONS.md §12.
+  homelab.smart.ntfyUrl = "https://ntfy.monitor.zjones.dev/disks";
+  services.zfs.zed.settings = {
+    ZED_NTFY_URL = "https://ntfy.monitor.zjones.dev";
+    ZED_NTFY_TOPIC = "disks";
+    # Also report clean scrubs/resilvers: the monthly scrub doubles as proof
+    # the alert path still works.
+    ZED_NOTIFY_VERBOSE = true;
+  };
+
   # ── tank import ordering (LUKS-under-ZFS) ──────────────────────────────────
   # (a) scan /dev/mapper, not the by-id default, or import finds nothing;
   # (b) order after each mapper unit BY NAME — `nofail` crypttab entries are
