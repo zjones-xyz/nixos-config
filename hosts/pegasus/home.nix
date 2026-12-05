@@ -6,6 +6,12 @@ let
   openBambooNetworking = pkgsApps.callPackage ../../pkgs/open-bamboo-networking.nix { };
   # Orca 2.5 keys the plugin by its AA.BB.CC series (02.03.00), not the build.
   orcaPluginSeries = lib.substring 0 8 openBambooNetworking.pluginVersion;
+  # Same soname as NVIDIA's libnvcuvid, no symbols; see the Discord override.
+  nvcuvidStub = pkgs.runCommandCC "libnvcuvid-stub" { } ''
+    mkdir -p $out/lib
+    : > stub.c
+    $CC -shared -Wl,-soname,libnvcuvid.so.1 -o $out/lib/libnvcuvid.so.1 stub.c
+  '';
 in
 {
   imports = [
@@ -95,14 +101,15 @@ in
     # not worth the trust trade for a client that's also just a browser tab
     # away. Same call as Brain.fm below: web app via firefox/chrome.
 
-    # NVDEC (libnvcuvid) segfaults Discord's renderer mid-call, so it's masked
-    # inside Discord's sandbox only; video falls back to software (OpenH264),
-    # NVENC goes with it (MANUAL-STEPS.md §21). bwrap refuses to mount over a
-    # symlink, hence resolving the real driver file at launch.
+    # NVDEC (libnvcuvid) segfaults Discord's renderer mid-call, so inside
+    # Discord's sandbox only it's replaced by an empty stub: decode falls back
+    # to software, while NVENC, which links but never calls it, keeps loading.
+    # Screenshare needs NVENC since 1.0.171 (MANUAL-STEPS.md §21). bwrap refuses
+    # to mount over a symlink, hence resolving the real driver file at launch.
     (pkgsApps.discord.override {
       buildFHSEnv = args: pkgsApps.buildFHSEnv (args // {
         extraBwrapArgs = [
-          ''--ro-bind /dev/null "$(${pkgs.coreutils}/bin/readlink -f /run/opengl-driver/lib/libnvcuvid.so.1)"''
+          ''--ro-bind ${nvcuvidStub}/lib/libnvcuvid.so.1 "$(${pkgs.coreutils}/bin/readlink -f /run/opengl-driver/lib/libnvcuvid.so.1)"''
         ];
       });
       # Backport of nixpkgs#596428: from 1.0.171 Discord only finds its bundled
