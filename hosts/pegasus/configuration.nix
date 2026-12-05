@@ -30,6 +30,7 @@
     ../../modules/nixos/printing.nix
     ../../modules/nixos/luks-remote-unlock.nix
     ../../modules/nixos/prebuild.nix
+    ../../modules/nixos/fleet-smoke.nix
     # olla-router.nix is deliberately parked: its build runs olla's own Go
     # test suite, which has a wall-clock assertion that fails under the Nix
     # sandbox. ollama.nix works standalone. Re-enable steps: MANUAL-STEPS §5.
@@ -43,6 +44,12 @@
   services.prebuild = {
     enable = true;
     notifyUser = "z";
+  };
+
+  # Post-switch checks: Dux Shell and Files, HushMic, Ollama on the GPU.
+  homelab.fleetSmoke = {
+    enable = true;
+    user = "z";
   };
 
   # pegasus is where Tower's cards get flashed and probed, which is all lspci

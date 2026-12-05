@@ -30,6 +30,7 @@
     ../../modules/nixos/traefik-galactica.nix
     ../../modules/nixos/newt.nix
     ../../modules/nixos/tsdproxy.nix
+    ../../modules/nixos/fleet-smoke.nix
     ./borgmatic.nix
     ./homepages.nix
     ./nixflix.nix
@@ -64,6 +65,9 @@
   # BIOS SOL covers POST and the bootloader only — the kernel needs its own
   # console= or SOL goes dark when it takes over (live-iso.nix, PLATFORM.md §2).
   homelab.serialConsole.device = "ttyS1,115200n8";
+
+  # Post-switch checks: Traefik routes, FlareSolverr, Prowlarr's indexer test.
+  homelab.fleetSmoke.enable = true;
 
   # ── AdGuard admin login — bcrypt hash, not a sops secret ────────────────────
   # Can't reference sops here: this file renders into AdGuardHome.yaml at
