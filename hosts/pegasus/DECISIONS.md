@@ -58,6 +58,9 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
    choice is left recorded in `modules/nixos/performance.nix` so returning to scx
    is a one-word change; whether `scx_lavd` specifically is the culprit, or scx
    in general, is untested.
+   *26.11:* nixpkgs replaced `services.scx` with `services.scx-loader`; the
+   choice now sits in `config.default_sched` and returning is still one word
+   (`enable`). `scx_lavd` is in its default `scx.rustscheds` set.
 3. **Router → Olla** — *alt:* LiteLLM (heavier; virtual keys/budgets). *Why:* the
    brief's choice; single Go binary, local-first, health-check failover. Packaged
    from source in `modules/nixos/olla-router.nix`. **Olla is not in nixpkgs.**
@@ -1562,6 +1565,12 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   `compiler` = nice 1, with no `sched`, `ioclass` or `cgroup` key, and has
   no rule for `cc1plus` or `nix-daemon`. Nothing is moved out of the
   daemon's cgroup or re-policied.
+  *26.11:* nixpkgs removed the `ananicy` package that supplied those rules,
+  so `performance.nix` now builds the same rev's `ananicy.d` itself
+  (byte-identical to what 26.05 installed). CachyOS's rule set, the packaged
+  alternative, was rejected: it types `nix` and `nix-daemon` as `BG_CPUIO`
+  (nice 16, `ioclass` idle, `sched` idle), the idle-class build policy
+  rejected above.
   *Memory:* `max-jobs × cores` is the real cap — each C++ compiler process
   is ~1–2 GB. Was `auto × 0` = 16 jobs × 16 threads, up to 256 compilers.
   Now `max-jobs = 4`, `cores = 8`: at most 32 compiler processes (2× the
