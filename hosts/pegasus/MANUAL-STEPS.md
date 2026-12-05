@@ -671,6 +671,8 @@ library, which is bound aside inside the shim's own store path. Verified in
 Discord's sandbox with ffmpeg: `h264_nvenc` encodes, while `h264_cuvid` and
 `-hwaccel cuda` decode are refused and software decode works. Keep OpenH264 on
 (Voice & Video → Advanced): it is the H.264 decoder left in Discord's sandbox.
+A 30+ minute share on 2026-12-04 with the shim in place left no new
+coredumps.
 
 **Some games freeze within the first minute or two if unfocused on start.**
 Matches the open bug https://github.com/Supreeeme/xwayland-satellite/issues/201 —
@@ -703,6 +705,10 @@ To try, roughly cheapest-first:
    `f=$(readlink -f /run/opengl-driver/lib/libnvcuvid.so.1); p=$(pgrep -f 'Discord-wrapped --type=renderer' | head -1); grep -F "$f" /proc/$p/maps | awk '{print $5; exit}'; stat -c %i "$f"`
    the two numbers differ, or the first is empty. Then do a 30+ minute
    share and check `coredumpctl list | grep -i discord` for new entries.
+   Before blaming NVDEC for one, run `coredumpctl info <pid>`: only a top
+   frame in `libnvcuvid` means the mask failed. Discord crashes for other
+   reasons too. Both dumps from 2026-12-04 20:36 (1.0.168, at switch time)
+   were in `discord_krisp.node` and `discord_utils.node`.
    Watch CPU while sharing: decoding runs on the CPU (encoding is back on
    NVENC since #290).
 2. [ ] Only if the crashes continue with the mask in place: try Vesktop
