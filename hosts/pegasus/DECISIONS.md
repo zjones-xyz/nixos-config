@@ -1971,6 +1971,28 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   *Revisit:* 2.5 has a per-printer "HTTPS CA File" that writes its own
   `printer.cer` with extra CAs. It might replace the bwrap wrapper (entry
   above), but it's untested here.
+- **Discord overrides from #290, 2026-12-04.** `home.nix` carries two
+  overrides on the lane's `discord`, and they last for different lengths of
+  time.
+  *`build_info.json` backport.* From 1.0.171 Discord loads its bundled
+  modules only when `resources/build_info.json` sets `disableUpdater` and
+  `localModulesRoot`, and the lane's package doesn't write them yet. Without
+  them Discord stops at launch with "Cannot find module
+  'discord_desktop_core'". The override adds them with `jq`. This is only the
+  `build_info.json` half of NixOS/nixpkgs#596428. Upstream also drops the
+  wrapper's module staging and updater patching, which are now dead code but
+  harmless, so they aren't copied. Removal is tracked in #291, because the
+  scheduled bump won't remove it.
+  *`libnvcuvid` shim.* This replaces the §21 `/dev/null` mask and stays
+  after #291. Discord 1.0.171 asks niri for DMA-BUF frames only when it finds
+  an H.264 encoder. The full mask also took NVENC, so every share failed at
+  once. The shim refuses NVDEC decoder creation and passes everything else
+  through to the real library. Inside Discord's sandbox, NVENC then works and
+  decoding runs on the CPU (MANUAL-STEPS.md §21).
+  *Runner-up:* Vesktop (§21 step 2). It's held back because the shim works
+  with stock Discord, and Vesktop is a modified client.
+  *Revisit if* a driver update fixes the NVDEC crash, or the driver starts
+  creating decoders through an entry point other than `cuvidCreateDecoder`.
 
 - **Limo as the mod manager, 2026-11-21 (#266)** — for Skyrim SE, Starfield and
   Cyberpunk 2077. *alt:* Vortex, which is Windows-only. Nexus has said a

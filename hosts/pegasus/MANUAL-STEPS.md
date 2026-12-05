@@ -658,6 +658,22 @@ sandbox, and nothing else on the system loses it. Trade-off:
 and encoding stream video fall back to the CPU. If that load is too high,
 revert the override and try step 2 below.
 
+**Update 2026-12-04 (#290): the mask now blocks only NVDEC, not all of
+`libnvcuvid`.** Discord 1.0.171 made the `linux-vulkan-capture` path the
+default, and it only asks niri for DMA-BUF frames when it finds an
+H.264-capable GPU. With NVENC gone it asked for shared memory only, which
+niri 26.04 never offers, so every share died at once (PipeWire: `no more
+input formats`). An empty stub isn't enough either: NVENC calls two private
+`libnvcuvid` symbols at runtime. So `home.nix` now binds a shim over the
+driver file. Its `cuvidCreateDecoder` and `cuvidGetDecoderCaps` return
+`CUDA_ERROR_NOT_SUPPORTED`, and every other symbol passes through to the real
+library, which is bound aside inside the shim's own store path. Verified in
+Discord's sandbox with ffmpeg: `h264_nvenc` encodes, while `h264_cuvid` and
+`-hwaccel cuda` decode are refused and software decode works. Keep OpenH264 on
+(Voice & Video → Advanced): it is the H.264 decoder left in Discord's sandbox.
+A 30+ minute share on 2026-12-04 with the shim in place left no new
+coredumps.
+
 **Some games freeze within the first minute or two if unfocused on start.**
 Matches the open bug https://github.com/Supreeeme/xwayland-satellite/issues/201 —
 X11 games under xwayland-satellite desync when unfocused and can freeze
@@ -684,11 +700,17 @@ To try, roughly cheapest-first:
 
 1. [ ] After the switch that masks `libnvcuvid`, fully quit and relaunch
    Discord (tray → Quit; an already-running instance keeps the old sandbox).
-   During a call with a share running, confirm the mask took:
-   `grep -l nvcuvid /proc/$(pgrep -f 'Discord-wrapped --type=renderer' | head -1)/maps`
-   prints nothing. Then do a 30+ minute share and check
-   `coredumpctl list | grep -i discord` for new entries. Watch CPU while
-   sharing: encoding now runs on the CPU too.
+   During a call with a share running, confirm the mask took. The shim
+   shows up under the driver's own path, so compare inodes: in
+   `f=$(readlink -f /run/opengl-driver/lib/libnvcuvid.so.1); p=$(pgrep -f 'Discord-wrapped --type=renderer' | head -1); grep -F "$f" /proc/$p/maps | awk '{print $5; exit}'; stat -c %i "$f"`
+   the two numbers differ, or the first is empty. Then do a 30+ minute
+   share and check `coredumpctl list | grep -i discord` for new entries.
+   Before blaming NVDEC for one, run `coredumpctl info <pid>`: only a top
+   frame in `libnvcuvid` means the mask failed. Discord crashes for other
+   reasons too. Both dumps from 2026-12-04 20:36 (1.0.168, at switch time)
+   were in `discord_krisp.node` and `discord_utils.node`.
+   Watch CPU while sharing: decoding runs on the CPU (encoding is back on
+   NVENC since #290).
 2. [ ] Only if the crashes continue with the mask in place: try Vesktop
    (it decodes through Chromium's own path, not Discord's voice module)
    without installing: `nix run nixpkgs#vesktop`, sign in, then
