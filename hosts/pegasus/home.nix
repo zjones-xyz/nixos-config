@@ -113,8 +113,8 @@ in
     # NVDEC segfaults Discord's renderer mid-call, so inside Discord's sandbox
     # only, libnvcuvid is swapped for nvcuvidNoDecode: decode falls back to
     # software, NVENC keeps working, and 1.0.171's screenshare needs NVENC
-    # (MANUAL-STEPS.md §21). Order matters: the real file is bound aside first.
-    # bwrap won't mount over a symlink, hence readlink at launch.
+    # (MANUAL-STEPS.md §21). bwrap won't mount over a symlink, hence readlink
+    # at launch.
     (pkgsApps.discord.override {
       buildFHSEnv = args: pkgsApps.buildFHSEnv (args // {
         extraBwrapArgs = [
@@ -122,10 +122,10 @@ in
           ''--ro-bind ${nvcuvidNoDecode}/lib/libnvcuvid.so.1 "$(${pkgs.coreutils}/bin/readlink -f /run/opengl-driver/lib/libnvcuvid.so.1)"''
         ];
       });
-      # Backport of nixpkgs#596428: from 1.0.171 Discord only finds its bundled
-      # modules via build_info.json. Drop once nixpkgs-apps includes that PR.
+      # The build_info.json half of nixpkgs#596428: from 1.0.171 Discord only
+      # finds its bundled modules through it. Drop once the lane carries it (#291).
       unwrappedDiscord = pkgsApps.discord.unwrappedDiscord.overrideAttrs (old: {
-        nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.jq ];
+        nativeBuildInputs = old.nativeBuildInputs ++ [ pkgsApps.jq ];
         postInstall = (old.postInstall or "") + ''
           for app in $out/opt/*/; do
             jq --arg root "''${app}modules" '. + { disableUpdater: true, localModulesRoot: $root }' \
