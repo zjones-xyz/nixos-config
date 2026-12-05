@@ -6,6 +6,8 @@
   # Dux Shell. Kept running with the session so windows open instantly; the
   # folder/"show in folder" defaults are per-user, in hosts/pegasus/home.nix.
   # Open/save dialogs deliberately stay with Nautilus — see DECISIONS.md.
+  # nixpkgs 26.11 declares programs.dux-files too; the flake's module owns it.
+  disabledModules = [ "programs/dux-files.nix" ];
   programs.dux-files = {
     enable = true;
     systemd.enable = true;

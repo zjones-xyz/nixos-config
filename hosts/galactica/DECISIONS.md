@@ -560,9 +560,9 @@ Settings → Connect (`nixflix.notif`) and Settings → Metadata
 *Bump procedure:* merge `upstream/main` into the fork and keep `galactica/`.
 Never send changes upstream from the fork's `main`, because it carries that
 directory; cut upstream PR branches from `upstream/main`. Let the fork's CI go
-green against 26.05, then move this repo's pinned rev to the merge. Never a
-branch URL: upstream commits most days, and the pin is what stops a routine
-`nix flake update` deploying an unrehearsed module.
+green against the release this flake pins, then move this repo's pinned rev to
+the merge. Never a branch URL: upstream commits most days, and the pin is what
+stops a routine `nix flake update` deploying an unrehearsed module.
 
 *Exit, if the credential becomes the bigger cost:* go back to upstream as the
 input and move the indexer list behind a runtime file (an `indexersFile`-style

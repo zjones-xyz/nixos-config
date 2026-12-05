@@ -53,9 +53,9 @@
     mutableSettings = false;
     # We open ports ourselves (web UI goes through Traefik, DNS is opened below).
     openFirewall = false;
-    host = "127.0.0.1";   # web UI bind; Traefik proxies to it
-    port = 3000;          # web UI port
     settings = {
+      http.address = "127.0.0.1:3000";   # web UI bind; Traefik proxies to it
+
       dns = {
         bind_hosts = [ "0.0.0.0" ];   # serve DNS to the LAN
         port = 53;
