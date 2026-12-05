@@ -1249,6 +1249,23 @@ fake `memory.pressure`.
 4. [ ] If a healthy build is ever stopped as a "memory stall", note the
        "full" `avg300` it showed and raise `memoryStall.percent` above it.
 
+## #289 OrcaSlicer plugin under its series name — verify after the switch
+
+Orca 2.5 keys the network plugin by its series, so `home.nix` now links
+OBN as `libbambu_networking_02.03.00.so` and sets the conf to `02.03.00`
+(`DECISIONS.md`: "OrcaSlicer 2.5.3 (#278)").
+
+1. [ ] Quit OrcaSlicer, then switch.
+2. [ ] `ls -l ~/.config/OrcaSlicer/plugins/` shows `libbambu_networking_02.03.00.so`,
+       `libBambuSource.so` and `liblive555.so` as links into the store, and no
+       `libbambu_networking_02.03.00.99.so`.
+3. [ ] `jq -r .app.network_plugin_version ~/.config/OrcaSlicer/OrcaSlicer.conf`
+       prints `02.03.00`.
+4. [ ] Launch Orca, then quit it and repeat steps 2–3. Nothing has been
+       renamed and the version is unchanged.
+5. [ ] Print once to the Bambuddy virtual printer. Close the print dialog
+       first and reopen it, to recheck the #278 fix.
+
 ## #236 PWAsForFirefox — first apps
 
 Background: DECISIONS.md, "PWAs on PWAsForFirefox".
@@ -1273,19 +1290,3 @@ Background: DECISIONS.md, "PWAs on PWAsForFirefox".
    `niri-settings.nix`'s `window-rules`, matched on its app-id, e.g.
    `{ matches = [ { app-id = "^FFPWA-<ULID>$"; } ]; open-on-workspace = "…"; }`.
    That needs a PR, since the ULID is only known after step 2.
-## #289 OrcaSlicer plugin under its series name — verify after the switch
-
-Orca 2.5 keys the network plugin by its series, so `home.nix` now links
-OBN as `libbambu_networking_02.03.00.so` and sets the conf to `02.03.00`
-(`DECISIONS.md`: "OrcaSlicer 2.5.3 (#278)").
-
-1. [ ] Quit OrcaSlicer, then switch.
-2. [ ] `ls -l ~/.config/OrcaSlicer/plugins/` shows `libbambu_networking_02.03.00.so`,
-       `libBambuSource.so` and `liblive555.so` as links into the store, and no
-       `libbambu_networking_02.03.00.99.so`.
-3. [ ] `jq -r .app.network_plugin_version ~/.config/OrcaSlicer/OrcaSlicer.conf`
-       prints `02.03.00`.
-4. [ ] Launch Orca, then quit it and repeat steps 2–3. Nothing has been
-       renamed and the version is unchanged.
-5. [ ] Print once to the Bambuddy virtual printer. Close the print dialog
-       first and reopen it, to recheck the #278 fix.

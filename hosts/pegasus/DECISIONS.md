@@ -1959,6 +1959,7 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   *Alt rejected: GNOME Web.* Its WebKitGTK renders black on this NVIDIA
   card without `WEBKIT_DISABLE_DMABUF_RENDERER`, as Orca's pages already
   do, and site compatibility is worse.
+
 - **Bambuddy's CA via a bwrap bind-mount, not an `overrideAttrs`,
   2026-12-02.** Orca's network plugin (OBN) trusts printers only via
   `printer.cer` in Orca's resources dir, and `SLIC3R_FHS` compiles that dir
