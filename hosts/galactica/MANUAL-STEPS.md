@@ -2328,7 +2328,7 @@ Only steps 4–8 need the machine off; everything else runs live.
    mains returns. Root is LUKS, so it then waits for `unlock-tower`.
 7. [ ] Boot and unlock. **Read the P210's serial:**
    `sudo smartctl -i /dev/disk/by-id/ata-Patriot_P210_*`. If its last four are
-   not `3296`, stop here: rename `special-3296` in this PR and the stacked one
+   not `3296`, stop here: rename `special-3296` in #294 and #295
    before going on, and the ID follows (`docs/DISK-DRAWER.md`).
 8. [ ] **`nut-scanner -U`** must show `driver = "usbhid-ups"` (vendor `051D`).
    Anything else: change `driver` in `configuration.nix`.
@@ -2367,7 +2367,7 @@ Only steps 4–8 need the machine off; everything else runs live.
 
 **Retire `s-768C`**
 
-14. [ ] **Stacked PR: drop `special-768C`** (crypttab line, import ordering,
+14. [ ] **#295: drop `special-768C`** (crypttab line, import ordering,
     smartd override). Switch, then cold-boot once, pulling `s-768C` off its LSI
     lead while powered off. Before that, `sudo cryptsetup close special-768C` and
     `sudo cryptsetup luksErase` its partition. `tank` must import ONLINE with
