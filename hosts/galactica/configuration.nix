@@ -578,6 +578,8 @@
   # x86_64, builds its own closure (unlike hopper/hamilton, which need
   # memory-alpha as aarch64 build+validation host) — so per DECISIONS.md §4
   # the recipients are *admin + *galactica, both in .sops.yaml since first boot.
+  # Identity: the PQ key from modules/nixos/sops-age-pq.nix. The SSH-derived
+  # key below stays only until docs/PQ-MIGRATION.md phase 2.
   sops = {
     defaultSopsFile = ../../secrets/galactica.yaml;
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];

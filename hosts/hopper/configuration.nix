@@ -28,10 +28,9 @@
   # The mainline-kernel pin lives in the shared rpi-common.nix.
 
   # ── sops-nix ──────────────────────────────────────────────────────────────
-  # Uses the host's SSH ed25519 key as the age identity. After first boot:
-  #   ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub
-  # then put that pubkey in .sops.yaml (replacing the hopper placeholder) and
-  #   sops updatekeys secrets/hopper.yaml
+  # Identity: the PQ key from modules/nixos/sops-age-pq.nix. The SSH-derived
+  # key below stays only until docs/PQ-MIGRATION.md phase 2.
+  # Enrolment after first boot: DEPLOY.md §2.
   sops = {
     defaultSopsFile = ../../secrets/hopper.yaml;
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];

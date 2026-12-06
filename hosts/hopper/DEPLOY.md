@@ -81,11 +81,13 @@ real config" step. Insert the card, connect hopper to the network, power it on.
 
 ## 2. Enrol hopper's sops key
 
-Secrets are encrypted to hopper's SSH host key (as an age key), which only
-exists after first boot. On hopper:
+Secrets are encrypted to hopper's own post-quantum age key, which the first
+activation generates at `/var/lib/sops-nix/key.txt`
+(`modules/nixos/sops-age-pq.nix`). On hopper, print its public half (it starts
+`age1pq1`):
 
 ```sh
-ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub
+sudo age-keygen -y /var/lib/sops-nix/key.txt
 ```
 
 Then, in this repo on the Mac:
