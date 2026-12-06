@@ -589,6 +589,25 @@ bookmark's text and images. The free tier ran for one evening (2026-11-12).
 Swapping is environment variables in `karakeep.nix` plus a re-embed, since
 vector dimensions differ between models.
 
+## #294 Small files go to the special vdev pool-wide, at 32K
+
+`tank` sets `special_small_blocks=32K`; `tank/appdata` keeps `64K` (= its
+recordsize, so all of it). Run by hand (`MANUAL-STEPS.md` §#294, steps 16–17),
+not declared in Nix, like `appdata`'s own setting.
+
+- **What it moves.** A scan on 2026-12-05 found about 3.3 GiB of files ≤ 32K
+  outside `appdata` (5.6 GiB at 64K), mostly `backups/archived_disks`,
+  `photos/immich_archived` and `sort/*`. The special vdev had 407 GiB free.
+- **Why bother.** Metadata was already on the SSDs, so listings were fast. Opening
+  many small files was what still hit the spinners. The live *arr databases are
+  in `tank/appdata/nixflix/`, already all-SSD. `tank/services/arr_config` is
+  the Unraid copy, last written 2026-08-29.
+- **Why 32K, not 64K.** The threshold compares each block's size *after*
+  compression (`zfsprops(7)`, ZFS 2.4.4), so records of compressible larger
+  files also qualify. The lower threshold leaves room for that.
+- **No new risk.** Losing the special vdev already loses the pool. This only
+  adds a few GiB to what that mirror holds.
+
 ## Carried forward from the VFIO plan
 
 Constraints and findings that were established under the previous design and
