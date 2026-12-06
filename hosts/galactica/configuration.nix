@@ -431,6 +431,7 @@
       "array-T97E"
       "array-YWAH"
       "special-3255"
+      "special-3296"
       "special-768C"
       "special-8162"
     ];
@@ -474,6 +475,10 @@
         config.sops.secrets."luks/arrayKeyFile".path
       } luks,nofail
       special-3255 UUID=016d6496-2bc1-456d-bdcc-21ca45436d5e ${
+        config.sops.secrets."luks/arrayKeyFile".path
+      } luks,discard,nofail
+      # s-768C's replacement (MANUAL-STEPS.md §#PRNUM). UUID set at luksFormat --uuid.
+      special-3296 UUID=ca56976c-5883-453a-93f9-d6566551be5f ${
         config.sops.secrets."luks/arrayKeyFile".path
       } luks,discard,nofail
       special-768C UUID=f0a8f677-290b-4607-9422-d3cbd43b7666 ${
@@ -569,10 +574,32 @@
   #   id = "CONFIRM_ME_FROM_PANGOLIN"; # Pangolin → Sites → create "galactica"
   # };
 
-  # ── NUT — pending: galactica is to be the UPS server ───────────────────────
-  # Deliberately NOT modules/nixos/nut.nix (that file is hopper's own server
-  # config, not a template). The ready-to-paste config, the naming constraints
-  # nut-client.nix imposes, and the nut-scanner step are MANUAL-STEPS.md §6.
+  # ── NUT server — the rack UPS (APC BR1500G) is on galactica's USB ─────────
+  # Not modules/nixos/nut.nix: that is hopper's own server, not a template.
+  # memory-alpha's nut-client.nix hardcodes `ups@tower.internal` and `monuser`,
+  # so neither name is free here. nixpkgs' ups-killpower cuts the UPS output at
+  # the end of an FSD shutdown, so restore-on-AC-loss can bring the host back.
+  power.ups = {
+    enable = true;
+    mode = "netserver";
+    ups.ups = {
+      driver = "usbhid-ups"; # checked against nut-scanner -U before the switch
+      port = "auto";
+      description = "Rack UPS (APC Back-UPS Pro BR1500G)";
+    };
+    upsd.listen = [ { address = "0.0.0.0"; } ]; # memory-alpha connects over the LAN
+    openFirewall = true;
+    upsmon.monitor.local = {
+      system = "ups@localhost";
+      type = "primary";
+      user = "monuser";
+      passwordFile = config.sops.secrets."nut/upsmonPassword".path;
+    };
+    users.monuser = {
+      passwordFile = config.sops.secrets."nut/upsmonPassword".path;
+      upsmon = "primary";
+    };
+  };
 
   # ── sops-nix ────────────────────────────────────────────────────────────────
   # x86_64, builds its own closure (unlike hopper/hamilton, which need
@@ -583,6 +610,8 @@
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
     secrets = {
       "luks/middenKeyFile" = { };
+      # Must equal memory-alpha's `nut/upsmonPassword` (its client logs in as monuser).
+      "nut/upsmonPassword" = { };
       # owner = "z": each agent's compose invocation reads these.
       "beszel/hubKey".owner = "z";
       "beszel/agentToken".owner = "z";
