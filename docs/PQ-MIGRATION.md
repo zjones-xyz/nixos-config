@@ -4,7 +4,7 @@ Moving the fleet's secrets and SSH sessions to post-quantum (PQ) cryptography,
 so that traffic and ciphertext recorded today can't be decrypted later by a
 quantum computer ("harvest now, decrypt later").
 
-Phase 1 is the PR that added this file (#PR). Phases 2–4 are follow-ups,
+Phase 1 is the PR that added this file (#297). Phases 2–4 are follow-ups,
 listed in order at the end.
 
 ---
@@ -76,7 +76,7 @@ nothing to forge later. Moving them is phase 4, the least urgent.
 
 ## 4. Procedure
 
-### Phase 0: before merging #PR
+### Phase 0: before merging #297
 
 1. [ ] **Every SSH client that logs in to a fleet host must offer a PQ key
    exchange**, or the switch locks it out. On serenity, and on every other
@@ -102,7 +102,7 @@ nothing to forge later. Moving them is phase 4, the least urgent.
    Back the new private key up wherever the old one's backup lives. Keep the
    old key in the file until step 13.
 
-### Phase 1: merge #PR and switch every host
+### Phase 1: merge #297 and switch every host
 
 3. [ ] Merge, then switch in this order: pegasus (local console), memory-alpha,
    galactica. Keep one SSH session open across each switch and open a fresh one
