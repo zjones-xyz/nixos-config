@@ -1476,8 +1476,8 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
     regression above). Setting just that variable fixed it — Wizard and 3D
     viewport both confirmed. Applied as a `symlinkJoin` + `wrapProgram` wrapper
     in `home.nix` rather than `overrideAttrs`, so the cached build is reused
-    instead of compiling Orca locally. (#166's CA append will force a local
-    build anyway; fold the variable into that `overrideAttrs` then if simpler.)
+    instead of compiling Orca locally. (The same wrapper now also carries
+    #166's CA; see "Bambuddy's CA via a bwrap bind-mount" below.)
   - **OrcaSlicer 2.4.2 aborts at startup once Bambu's stock network plugin is
     installed** (`free(): invalid size`, on Wayland and X11). First diagnosed
     as 2.3's data dir — wrong: a fresh data dir launched once, Orca downloaded
@@ -1524,7 +1524,7 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   reach Bambu), and `obn.conf` is left to the plugin, which writes it on first
   launch.
   Note that OBN verifies printer TLS against the slicer's own
-  `cert/printer.cer`, so the Bambuddy CA append (#166) still applies.
+  `cert/printer.cer`, so the Bambuddy CA (#166) still has to land there.
   Validated here: the package builds, and upstream's `probe_plugin` loads it
   (version `02.03.00.99`, all 108 + 21 ABI symbols present). Not yet run
   inside Orca: MANUAL-STEPS §29.
@@ -1640,9 +1640,9 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   `claude-desktop-debian` twice a week and opens a PR. Merging and switching
   stay manual. `nixpkgs`, the kernel and service inputs stay out of it.
   *Cost of each bump:* `nixpkgs-apps` also carries things pegasus builds
-  itself. OrcaSlicer recompiles locally whenever a bump moves it, because
-  the Bambuddy CA append (#166) is an `overrideAttrs`. Bambu Studio is
-  unfree and overridden, so it compiles locally too. open-bamboo-networking
+  itself. OrcaSlicer no longer does: the Bambuddy CA (#166) is a bwrap
+  wrapper over the cached build (entry below). Bambu Studio is
+  unfree and overridden, so it compiles locally. open-bamboo-networking
   and HushMic build against the same input. Budget that time at switch. A newer
   Signal, Slack or Discord can also upgrade its profile on first run, so
   rolling back past a bump may leave the app unable to open it.
@@ -1861,6 +1861,8 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   adds them to `buildInputs`; `home.nix` does the same with `overrideAttrs`
   until the lane carries it. Side effect: codex is never cached while the
   override stands, so every bump compiles it locally (a large Rust build).
+  Dropped in #256 (2026-11-12): the lane's codex 0.167.1 carries the fix and
+  is cached again.
   *hermes-agent pin.* Hermes's `nix/pm-packages.nix` patches patchelf with
   NixOS/patchelf@59acc3d, written for 0.19.2. Between `1d06008` and `f4a03c0`
   unstable reverted patchelf to 0.15.2, where the patch fails, taking hermes's
@@ -1884,9 +1886,126 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   daemon's), hard caps (`MemoryMax = 16G`, `MemorySwapMax = 2G`), and that
   entry's reserve CPU option, a root-level `prebuild.slice` with
   `CPUWeight = idle`. oomd stays off it for the same reason it stays off the
-  daemon: `MemoryHigh`'s throttling reads as pressure.
+  daemon: `MemoryHigh`'s throttling reads as pressure. (`MemoryHigh` was
+  dropped three days later; see the next entry.)
   *What a kill costs:* `OOMPolicy = continue` keeps the script alive to
   report it, and the commit is retried at 1 job × 2 cores before **out of
   memory** is reported. A package that never fits is left to `nrs`.
   *Switches:* `restartIfChanged = false`, as nixpkgs does for nix-gc. A
   switch neither restarts a running prebuild nor waits for it to finish.
+- **Prebuild: no `MemoryHigh`; a memory stall counts as an OOM, 2026-11-12
+  (#260)** — the #244 prebuild had `MemoryHigh = 12G` under
+  `MemoryMax = 16G`, and its 1 × 2 retry fired only on an OOM kill.
+  *What happened:* a codex build (an uncached `overrideAttrs`, removed in
+  #252) ran `cargo -j 4`, four rustc processes of 1.3–4.6 GB each. The
+  cgroup sat at 12.0G of 12G for about 8 hours: `memory.events` showed
+  ~128M `high` events and 0 `max`/`oom`, `memory.pressure` "full" held
+  ~9.5%, and it swapped to zram. It never reached `MemoryMax`, so it never
+  retried or notified. `MemoryHigh` throttles, it never kills, so a build
+  big enough to need the retry parks at the throttle instead.
+  *Fix, two parts:* `MemoryHigh` is gone, so a build that outgrows the cap
+  reaches `MemoryMax` and the kernel kills it. That alone doesn't cover
+  thrashing *at* `MemoryMax`: with `MemorySwapMax` full, reclaim can keep
+  evicting and refaulting file pages, which counts as progress, so the
+  OOM killer may never fire. So the script also watches the cgroup's PSI:
+  "full" memory stall at 5% or more of a 30-minute window gets `nix` a
+  SIGTERM and is judged like an OOM kill (retry at 1 × 2, then **out of
+  memory**). 5% is about half what the stalled codex build showed; a
+  healthy build is near 0.
+  *Why PSI, not the alternatives:* `memory.events` `high` only counts while
+  `MemoryHigh` exists. A wall-clock budget can't tell a stall from a build
+  that is only CPU-starved, which `CPUWeight = idle` makes normal while
+  a game runs; PSI memory stall ignores CPU waits. Capping cargo's `-j`
+  separately isn't needed: `--cores` already sets it, and the 1 × 2 retry
+  is that cap. Raising `MemoryHigh` to just under `MemoryMax` would leave
+  the same parking zone, only smaller. oomd on the unit would kill the
+  script too, so nothing would retry or notify.
+  *Desktop:* 16G of a 64 GB host is still the hard bound, as before.
+  `MemoryHigh` was never what protected the session; it only slowed the
+  build.
+
+- **Bambuddy's CA via a bwrap bind-mount, not an `overrideAttrs`,
+  2026-12-02.** Orca's network plugin (OBN) trusts printers only via
+  `printer.cer` in Orca's resources dir, and `SLIC3R_FHS` compiles that dir
+  into the binary as `<orca>/share/OrcaSlicer`. No env var, `SSL_CERT_FILE` or
+  system CA store reaches it, and a `symlinkJoin` copy is never read. So the
+  old `withBambuddyCa` patched the file inside the package, which changed
+  Orca's hash and recompiled it locally on every `nixpkgs-apps` bump.
+  `home.nix` now wraps the cached `pkgsApps.orca-slicer`: `bin/orca-slicer`
+  runs `bwrap --dev-bind / / --ro-bind <patched printer.cer> <orca>/…/printer.cer`.
+  Only the cert and the wrapper build (seconds). Inside the namespace
+  `printer.cer` has 6 certs, the last being Bambuddy's CA (checked by hand,
+  MANUAL-STEPS §#166 step 3; the build only concatenates the files).
+  *Build-time guard (added after #286):* the cert's build fails unless a file
+  in Orca's `bin/` names `<orca>/share/OrcaSlicer`. A missing `printer.cer`
+  already fails it (`cat`), and bwrap refuses to start if the mount target
+  is gone. The one silent case is a future Orca that stops reading from the
+  FHS path (e.g. built without `SLIC3R_FHS`). bwrap would then cover a file
+  nothing reads, and the CA would be gone with no error until `code=-1`.
+  Checked in a cloud session: it passes on 2.4.2. Against a stand-in package
+  whose binary lacks the path, it fails with "binary no longer names …".
+  *Cost:* Orca and everything it spawns (xdg-open, file dialogs, browsers it
+  launches) run in a private mount namespace that is otherwise a full view of
+  `/`. Unprivileged user namespaces must stay enabled on pegasus.
+  *Runner-up:* patch OBN's `bambu_ca_bundle_path()` to honour an env var and
+  set it in the wrapper. That is upstreamable and needs no namespace, but it
+  carries a source patch on OBN. *Revisit if* upstream OBN or Orca gains a
+  configurable CA path, or the namespace breaks something Orca spawns.
+  GUI check: MANUAL-STEPS §#166 steps 3–5. serenity is unaffected
+  (`modules/darwin/slicer-certs.nix` patches the cask in place).
+- **OrcaSlicer 2.5.3 (#278); its network plugin linked under the series
+  name, 2026-12-05.** On 2.4.2 the print dialog opened once and never again
+  after being closed. This was wxWidgets #27215: a reused modal dialog stops
+  appearing after its first use, and Orca reuses its print dialog. Forcing
+  X11 and running without bwrap made no difference. nixpkgs' 2.5.3 patches
+  its wxWidgets for this, and with #278 it reopens every time. nixos-26.11
+  ships 2.4.2 unpatched, so Orca stays on the lane past the 26.11 move.
+  2.5 stores the plugin as its `AA.BB.CC` series (`02.03.00`) and at startup
+  renames a build-named file (`…_02.03.00.99.so`) to the series name. Left
+  alone, that and the activation script would undo each other on every
+  switch and launch. So `home.nix` links OBN's `02.03.00.99` build as
+  `libbambu_networking_02.03.00.so` and sets `network_plugin_version` to
+  `02.03.00`. The library still reports `02.03.00.99`, and Orca compares only
+  the series. 2.5.3 still whitelists `02.03.00` (its `V0203` ABI). OBN stays
+  at 2.2.0, which builds against #278's lane. Upstream has 2.4.1 for later.
+  *Revisit:* 2.5 has a per-printer "HTTPS CA File" that writes its own
+  `printer.cer` with extra CAs. It might replace the bwrap wrapper (entry
+  above), but it's untested here.
+- **Discord overrides from #290, 2026-12-04.** `home.nix` carries two
+  overrides on the lane's `discord`, and they last for different lengths of
+  time.
+  *`build_info.json` backport.* From 1.0.171 Discord loads its bundled
+  modules only when `resources/build_info.json` sets `disableUpdater` and
+  `localModulesRoot`, and the lane's package doesn't write them yet. Without
+  them Discord stops at launch with "Cannot find module
+  'discord_desktop_core'". The override adds them with `jq`. This is only the
+  `build_info.json` half of NixOS/nixpkgs#596428. Upstream also drops the
+  wrapper's module staging and updater patching, which are now dead code but
+  harmless, so they aren't copied. Removal is tracked in #291, because the
+  scheduled bump won't remove it.
+  *`libnvcuvid` shim.* This replaces the §21 `/dev/null` mask and stays
+  after #291. Discord 1.0.171 asks niri for DMA-BUF frames only when it finds
+  an H.264 encoder. The full mask also took NVENC, so every share failed at
+  once. The shim refuses NVDEC decoder creation and passes everything else
+  through to the real library. Inside Discord's sandbox, NVENC then works and
+  decoding runs on the CPU (MANUAL-STEPS.md §21).
+  *Runner-up:* Vesktop (§21 step 2). It's held back because the shim works
+  with stock Discord, and Vesktop is a modified client.
+  *Revisit if* a driver update fixes the NVDEC crash, or the driver starts
+  creating decoders through an entry point other than `cuvidCreateDecoder`.
+
+- **Limo as the mod manager, 2026-11-21 (#266)** — for Skyrim SE, Starfield and
+  Cyberpunk 2077. *alt:* Vortex, which is Windows-only. Nexus has said a
+  Linux build will target SteamOS and Steam hardware only, and it has not
+  shipped. *alt:* the Nexus Mods App, which is packaged in nixpkgs (0.21.1)
+  but Nexus stopped developing it in January 2026 to focus on Vortex.
+  *alt:* Mod Organizer 2 under Proton via a community installer, which most
+  Bethesda modding guides assume. It lives outside Nix and is fiddlier.
+  Keep it as the fallback if Limo falls short on Starfield.
+  *Why Limo:* native Qt app with Nexus API downloads and LOOT load-order
+  sorting. Skyrim SE has built-in support; Starfield and Cyberpunk are set
+  up as generic games.
+  *From `pkgs`, not `pkgsApps`:* 26.05 and unstable both carry 1.2.2, and
+  upstream's last release was May 2025, so the app lane buys nothing
+  (`docs/NIXPKGS-APPS.md`). Move it there only if a newer release lands on
+  unstable first.

@@ -11,7 +11,7 @@
 # the tsdproxy tailnet name stays flat instead of matching.
 
 let
-  image = "ghcr.io/sysadminsmedia/homebox:0.26.2";
+  image = "ghcr.io/sysadminsmedia/homebox:0.27.1";
   dataDir = "/tank/appdata/homebox";
   port = 3024;
   publicDomain = "maker.zjones.dev";

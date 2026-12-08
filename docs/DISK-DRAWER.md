@@ -222,6 +222,19 @@ a matched set. That is precisely the failure mode serial-derived identifiers
 avoid: **an ordinal encodes the order you happened to pick them up, and nothing
 else.**
 
+### 2.5" SATA SSDs
+
+| ID | Device | Size | Full serial | Notes |
+|---|---|---|---|---|
+| `s-3296` (provisional) | **Patriot P210** `P210S512G25`, DRAM-less | 512 GB | `*3296` | New, 2026-12-05. Earmarked for galactica to replace `s-768C` in `tank`'s special vdev. ⚠ Confirm the serial before printing a caddy label (below) |
+
+⚠ **The P210's label serial may not be what the drive reports.** The label
+carries the barcode number (`*3296`) and a second code, `9SE00098`. P210s
+report their own serials in other forms (`P210…`, and some report a placeholder
+`AA000…`). Read `smartctl -i` on a bare SATA port, not through a USB dock. If it
+differs, the ID follows the reported serial, which is what `by-id` and
+`zpool status` show.
+
 ### M.2 cards
 
 Identified from photographs of their labels, 2026-08-07, confirmed by the owner.
