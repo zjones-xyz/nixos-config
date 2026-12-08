@@ -10,7 +10,6 @@
 #
 # Same shape as traefik.nix/arcane.nix: a pkgs.writeText compose file driven by
 # a systemd unit, image pinned in-repo so a bump is a reviewed commit.
-# (Not dockge.nix — PR #100 retires it fleet-wide in favour of Arcane.)
 
 let
   # Exact release, never `stable` — see the header. Bumping is a PR.

@@ -206,8 +206,9 @@ path of least resistance on memory-alpha and someone will suggest it.
 `modules/nixos/home-assistant.nix`, in the shape this repo already uses —
 `modules/nixos/traefik.nix`, `arcane.nix` and `beszel.nix` are all
 `pkgs.writeText` compose files driven by a systemd unit. ⚠ Deliberately not
-citing `dockge.nix`, which PR #100 deletes: Dockge is retired fleet-wide in
-favour of Arcane.
+citing `dockge.nix`: Dockge was retired fleet-wide in favour of Arcane, and
+the module is gone from `main` (#202, merged 2026-10-28 — not #100, which
+closed unmerged).
 
 ⚠ **Correction, and it matters for the next bullet: none of those pins a
 version.** They run `traefik:v3`, `tecnativa/docker-socket-proxy:latest`,
