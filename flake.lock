@@ -8,11 +8,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796260909,
-        "narHash": "sha256-WUtH7li+hVuxTMNzpdDsXj88pgcJwsGfRNhiQGLXPHI=",
+        "lastModified": 1796432899,
+        "narHash": "sha256-8H1v3Tl8BsyrU9yt/Uf+mDAg0/rHJPpwBGWdlXySurQ=",
         "ref": "refs/heads/main",
-        "rev": "62aafc662269785f4e148a58cb177c3d96c1cd2a",
-        "revCount": 1553,
+        "rev": "41d9fa43c0964ce572396c2855efea4584a036e0",
+        "revCount": 1554,
         "type": "git",
         "url": "https://github.com/aaddrick/claude-desktop-debian.git"
       },
@@ -227,11 +227,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1796364178,
-        "narHash": "sha256-Tak3zApmxsQguf6VqbT6rftMBLf3AdOkaKgaVkbCN+U=",
+        "lastModified": 1796528343,
+        "narHash": "sha256-Dst++Zs3T2XyqoQ8eKt3rTy8c++vxKRQr5C8hGL0W0Y=",
         "ref": "refs/heads/main",
-        "rev": "e62e699f4db35896c7a58e82941c4a294f88372e",
-        "revCount": 81661,
+        "rev": "900453ecae9c6b3788a53c69b3ab0d6306bf2cb1",
+        "revCount": 82772,
         "type": "git",
         "url": "https://github.com/NousResearch/hermes-agent.git"
       },
@@ -880,11 +880,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796363145,
-        "narHash": "sha256-rYZ4KHkH0lZ2DwjIs4u0PXpBbghWrs7CzouBMz5zQ/Q=",
+        "lastModified": 1796508656,
+        "narHash": "sha256-aCCRGQjB/RYgGmHwBznaX4x7Cnrlmt21N9OVcECBipM=",
         "ref": "refs/heads/main",
-        "rev": "14997099cea2696c3b2e7a986e48f562739cf07a",
-        "revCount": 1392,
+        "rev": "3fbf7eed3c215aba7a64e37d4e75a28538d080b8",
+        "revCount": 1394,
         "type": "git",
         "url": "https://github.com/0xc000022070/zen-browser-flake.git"
       },
