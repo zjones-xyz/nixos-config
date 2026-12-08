@@ -1,0 +1,31 @@
+{ config, pkgs, lib, ... }:
+
+# Obico ML API — print-failure detection for Bambuddy (bambuddy.nix). Only
+# this one Obico service: Bambuddy POSTs camera snapshots and reads back
+# failure scores. No Obico account, web UI, database or OctoPrint bridge.
+# No Traefik route: the API has no auth and fetches any URL it's given, and
+# Bambuddy reaches it directly on `proxy`.
+#
+# CPU inference — Obico's GPU path is CUDA-only — so it never contends for the
+# iGPU Jellyfin transcodes on; CPU contention is what the maker slice is for.
+# Ported from homelab-stacks memory-alpha/obico; MANUAL-STEPS.md §1.
+
+{
+  homelab.dockerNetworks.proxy.services = [ "docker-obico-ml-api" ];
+
+  virtualisation.oci-containers.containers.obico-ml-api = {
+    # Upstream publishes no release tags, only `latest` and commit SHAs.
+    image = "ghcr.io/gabe565/obico/ml-api@sha256:1e18ec7e7fd97ecc186d940e3e2fcd53c7253388ab2cce47866d230dd440dd04";
+    environment = {
+      DEBUG = "True";
+      FLASK_APP = "server.py";
+    };
+    cmd = [ "gunicorn" "--bind=0.0.0.0:3333" "--workers=1" "--access-logfile=-" "wsgi" ];
+    # `--tty` carries over the compose stack's `tty: true`.
+    extraOptions = [
+      "--network=proxy"
+      "--tty"
+      "--cgroup-parent=system-maker.slice"
+    ];
+  };
+}

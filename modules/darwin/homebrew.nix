@@ -26,10 +26,9 @@
 
     # Plain cross-platform CLI tools that nixpkgs provides are kept in nix
     # instead (see hosts/serenity/home.nix). Homebrew keeps only what's awkward
-    # to get from nixpkgs on darwin: asdf (shell-integrated runtime manager),
-    # handbrake (CLI), and immich-go.
+    # to get from nixpkgs on darwin: handbrake (CLI) and immich-go. (asdf is
+    # gone; the JDK comes from programs.java in hosts/serenity/home.nix.)
     brews = [
-      "asdf"
       "handbrake"
       "immich-go"
     ];
@@ -69,6 +68,14 @@
       "steam"
       "ticktick"
       "visual-studio-code"
+      # Borg GUI client — serenity's offsite backup manager
+      # (hosts/serenity/BACKUP.md), chosen over borgmatic specifically for
+      # its native per-network scheduling (Wi-Fi allow-list + skip-on-metered,
+      # both backed by real platform code via macOS's CoreWLAN framework).
+      # Bundles its own borg binary, so no separate borgbackup formula is
+      # needed for the GUI. nixpkgs only builds vorta for Linux, hence cask
+      # rather than nixpkgs.
+      "vorta"
       "warp"
       "windows-app"
     ];

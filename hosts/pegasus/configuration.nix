@@ -4,6 +4,7 @@
   imports = [
     ./hardware-configuration.nix
     ./borgmatic.nix
+    ./monitor-speakers.nix
     ../../modules/nixos/common.nix
     ../../modules/nixos/nvidia.nix
     ../../modules/nixos/desktop-plasma.nix
@@ -11,19 +12,24 @@
     ../../modules/nixos/desktop-dragonized.nix
     ../../modules/nixos/desktop-niri.nix
     ../../modules/nixos/dankcalendar.nix
+    ../../modules/nixos/dux-files.nix
+    ../../modules/nixos/hushmic.nix
     ../../modules/nixos/scrutiny-collector.nix
     # Settles which of the two Secret Service providers the desktop modules
     # above each drag in silently is the one that actually runs.
     ../../modules/nixos/keyring.nix
     ../../modules/nixos/gaming.nix
     ../../modules/nixos/performance.nix
+    ../../modules/nixos/virt-manager.nix
     ../../modules/nixos/btrfs-snapshots.nix
     ../../modules/nixos/ollama.nix
     ../../modules/nixos/yubikey.nix
     ../../modules/nixos/nzxt-kraken.nix
     ../../modules/nixos/keyboards.nix
     ../../modules/nixos/mouse-tools.nix
+    ../../modules/nixos/printing.nix
     ../../modules/nixos/luks-remote-unlock.nix
+    ../../modules/nixos/prebuild.nix
     # olla-router.nix is deliberately parked: its build runs olla's own Go
     # test suite, which has a wall-clock assertion that fails under the Nix
     # sandbox. ollama.nix works standalone. Re-enable steps: MANUAL-STEPS §5.
@@ -33,6 +39,12 @@
   networking.hostName = "pegasus";
   networking.networkmanager.enable = true;
 
+  # Builds the bump PR and main in the background; see docs/PREBUILD.md.
+  services.prebuild = {
+    enable = true;
+    notifyUser = "z";
+  };
+
   # pegasus is where Tower's cards get flashed and probed, which is all lspci
   # work (hosts/galactica/PLATFORM.md §6). environment.systemPackages rather
   # than home.packages so `sudo lspci` resolves — sudo does not inherit the
@@ -41,6 +53,16 @@
     pciutils
     nmap
   ];
+
+  # ── Wireshark ───────────────────────────────────────────────────────────────
+  # The module, not a bare package: it's what installs the setcap'd dumpcap
+  # wrapper, so z can capture without running the GUI as root. The default
+  # package is wireshark-cli (tshark only) — the Qt GUI has to be asked for.
+  programs.wireshark = {
+    enable = true;
+    package = pkgs.wireshark;
+  };
+  users.users.z.extraGroups = [ "wireshark" ];
 
   # ── DDC/CI (ddcutil) ─────────────────────────────────────────────────────────
   # ddcutil itself is installed via home.packages (home.nix) — this is just the
@@ -75,11 +97,12 @@
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
 
-  # Stock mainline kernel (NOT a CachyOS/Chaotic kernel), pinned to 7.1: the
-  # NVIDIA production driver (open and proprietary alike) doesn't build
-  # against 7.2's kernel-interface changes — see hosts/pegasus/DECISIONS.md.
-  # Bump back to `linuxPackages_latest` once nixpkgs/NVIDIA ship a 7.2 fix.
-  boot.kernelPackages = pkgs.linuxPackages_7_1;
+  # The release's LTS kernel, on purpose — not `_latest` or a pinned
+  # `linuxPackages_X_Y`. nixpkgs deletes non-LTS kernels at upstream EOL even
+  # on a stable release, and the NVIDIA module must build against whatever is
+  # chosen; LTS is the only kernel nixpkgs keeps for the whole release. See
+  # DECISIONS.md before changing it.
+  boot.kernelPackages = pkgs.linuxPackages;
 
   # Fleet default (modules/nixos/common.nix) reboots 10s after a panic. Pegasus
   # has a physical display attached, so widen that to 600s — enough time to
@@ -133,6 +156,12 @@
     overrideDevices = false; # pairing happens by hand in the GUI, not here
     overrideFolders = false; # ditto for which folders are shared
   };
+
+  # ── mosh ────────────────────────────────────────────────────────────────────
+  # openFirewall defaults to true (opens UDP 60000-61000) — left at that default
+  # rather than scoped to tailscale0 only, so a mosh session survives being
+  # started from the LAN directly, not just over the tailnet.
+  programs.mosh.enable = true;
 
   # ── Remote Desktop (xrdp) ────────────────────────────────────────────────────
   # Supersedes KRDP, which can only mirror an already-logged-in session — see

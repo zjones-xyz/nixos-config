@@ -34,7 +34,7 @@ document was written, which is the gap §2 has since closed.
 
 | Host | Local redundancy | Offsite | Declarative? |
 |---|---|---|---|
-| **serenity** (Mac) | — | **Three paths:** iDrive subscription; Time Machine to a drive kept at the makerspace; Time Machine to a drive kept at family. | No — all outside Nix |
+| **serenity** (Mac) | — | **Vorta → BorgBase** (`serenity-home` repo) — decided 2026-08-15, **pending setup**; see `hosts/serenity/BACKUP.md`. Existing iDrive subscription + two rotated Time Machine drives untouched meanwhile. | Cask only (`modules/darwin/homebrew.nix`) — schedule/repo/passphrase are Vorta-GUI-managed, not Nix |
 | **galactica / Tower** | ZFS RAIDZ1 `tank` + btrfs snapshots on the root | **borgmatic → BorgBase**, live 2026-09-03 (`hosts/galactica/borgmatic.nix`, `BACKUP-BORG.md`) | Yes |
 | **pegasus** | btrbk local snapshots (`modules/nixos/btrfs-snapshots.nix`) | **borgmatic → BorgBase** (`hosts/pegasus/borgmatic.nix`, home dirs) | Yes |
 | **memory-alpha** | btrfs snapshots | **borgmatic → BorgBase**, live 2026-09-04 (`hosts/memory-alpha/borgmatic.nix`) | Yes |
@@ -893,8 +893,8 @@ or it fails open.
 
 ### The better answer where Nix owns the Compose file
 
-This fleet renders Compose files from Nix — `traefik.nix`, `dockge.nix` and
-`arcane.nix` all use `pkgs.writeText` and shell out to `docker compose`. Where
+This fleet renders Compose files from Nix — `traefik.nix` and `arcane.nix`
+both use `pkgs.writeText` and shell out to `docker compose`. Where
 that is true, **round-tripping tier information through Docker labels means
 writing it in Nix, rendering it into a label, and then reading it back out at
 runtime.** Nix already has it.
@@ -910,7 +910,7 @@ list is static, so a stopped service cannot silently vanish from the backup.
 | Who owns the Compose file | Right mechanism |
 |---|---|
 | **Nix** (`modules/nixos/*.nix`, `writeText` + `docker compose`) | Declare the tier in Nix; generate the path list alongside the Compose file |
-| **Dockge / hand-managed** (`homelab-stacks`, Unraid templates) | Labels are the only in-band option — Nix does not own those files |
+| **Arcane / hand-managed** (`homelab-stacks`, Unraid templates) | Labels are the only in-band option — Nix does not own those files |
 
 Tower today is the second case; Tower after the migration is intended to be the
 first. **So labels are the right tool for the transition and the wrong tool for
@@ -969,9 +969,13 @@ should be judged as one.
 > *visibility*, not stack management. That materially weakens the argument, so it
 > is restated rather than left standing.
 
-`modules/nixos/dockge.nix` exists so stacks under `homelab-stacks/` can be managed
-through a web UI, deliberately *outside* the flake. It does two jobs that are
-easy to conflate:
+> **Superseded 2026-10-19.** Dockge is retired fleet-wide; Arcane
+> (`modules/nixos/arcane.nix`) took over the management half. The analysis
+> below stands as the record of why retiring it was safe.
+
+`modules/nixos/dockge.nix` existed so stacks under `homelab-stacks/` could be
+managed through a web UI, deliberately *outside* the flake. It did two jobs
+that are easy to conflate:
 
 | Job | Who needs it if Nix owns the stacks |
 |---|---|

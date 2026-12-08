@@ -26,16 +26,16 @@ temperatures 30–39 °C.
 
 | ID | Device | Size | Full serial | Role | `sdX` | FS | Used / free | Enc. |
 |---|---|---|---|---|---|---|---|---|
-| `h-X4WE` | HGST HUH721212ALE601 | 12 TB | `8CJZX4WE` | **Parity** | `sde` | — | — | n/a |
-| `h-HJDH` | HGST HUH721212ALE601 | 12 TB | `8DKUHJDH` | **Parity 2** | `sdd` | — | — | n/a |
-| `h-T97E` | HGST HUH721212ALE601 | 12 TB | `8CG7T97E` | **Disk 1** (data) | `sdf` | btrfs | 9.05 TB / 2.95 TB | **yes** |
-| `h-NS3Y` | HGST HUH721212ALE601 | 12 TB | `8DJPNS3Y` | **Disk 2** (data) | `sdg` | btrfs | 8.06 TB / 3.94 TB | **yes** |
-| `s-3255` | WD Blue SA510 | 500 GB | `244964803255` | **Cache** pool | `sdb` | btrfs | 9.31 GB / 487 GB | **yes** |
-| `s-9545` | SATA SSD (generic) | 240 GB | `19013024009545` | **Fastservices** pool | `sdc` | btrfs | 38.5 GB / 199 GB | **yes** |
-| `s-768C` | Crucial BX500 | 480 GB | `2422E8B6768C` | **Services** pool, dev 1 | `sdh` | btrfs | 240 GB / 239 GB | **yes** |
-| `s-8162` | Crucial BX500 | 480 GB | `2506E9A58162` | **Services** pool, dev 2 | `sdi` | *(same pool)* | *(same pool)* | **yes** |
-| `s-3100` | Crucial MX100 | 512 GB | `15090EE23100` | ⚠ **unassigned** | `sdj` | **ntfs** | not mounted | **no** |
-| `s-5509` | Kingston SH103S3120G | 120 GB | `50026B7239015509` | ⚠ **Boot pool slot** — see below | `sdk` | unmountable | — | **no** |
+| `h-X4WE` | HGST HUH721212ALE601 | 12 TB | `*X4WE` | **Parity** | `sde` | — | — | n/a |
+| `h-HJDH` | HGST HUH721212ALE601 | 12 TB | `*HJDH` | **Parity 2** | `sdd` | — | — | n/a |
+| `h-T97E` | HGST HUH721212ALE601 | 12 TB | `*T97E` | **Disk 1** (data) | `sdf` | btrfs | 9.05 TB / 2.95 TB | **yes** |
+| `h-NS3Y` | HGST HUH721212ALE601 | 12 TB | `*NS3Y` | **Disk 2** (data) | `sdg` | btrfs | 8.06 TB / 3.94 TB | **yes** |
+| `s-3255` | WD Blue SA510 | 500 GB | `*3255` | **Cache** pool | `sdb` | btrfs | 9.31 GB / 487 GB | **yes** |
+| `s-9545` | SATA SSD (generic) | 240 GB | `*9545` | **Fastservices** pool | `sdc` | btrfs | 38.5 GB / 199 GB | **yes** |
+| `s-768C` | Crucial BX500 | 480 GB | `*768C` | **Services** pool, dev 1 | `sdh` | btrfs | 240 GB / 239 GB | **yes** |
+| `s-8162` | Crucial BX500 | 480 GB | `*8162` | **Services** pool, dev 2 | `sdi` | *(same pool)* | *(same pool)* | **yes** |
+| `s-3100` | Crucial MX100 | 512 GB | `*3100` | ⚠ **unassigned** | `sdj` | **ntfs** | not mounted | **no** |
+| `s-5509` | Kingston SH103S3120G | 120 GB | `*5509` | ⚠ **Boot pool slot** — see below | `sdk` | unmountable | — | **no** |
 
 **Array total: 24 TB, 17.1 TB used, 6.88 TB free.** That is the number the
 migration plan turns on — see `DESIGN.md` §6, where it closes an assumption.
@@ -75,16 +75,17 @@ serial-derived and stable.
 
 | ID | Model | Serial | `by-id` (stable) | Build-boot `sdX` | Role (built) |
 |---|---|---|---|---|---|
-| `h-HJDH` | HGST HUH721212ALE601 12 TB | `8DKUHJDH` | `ata-HUH721212ALE601_8DKUHJDH` | `sdc` | `tank` RAIDZ1 member |
-| `h-NS3Y` | HGST HUH721212ALE601 12 TB | `8DJPNS3Y` | `ata-HUH721212ALE601_8DJPNS3Y` | `sde` | `tank` RAIDZ1 member |
-| `h-X4WE` | HGST HUH721212ALE601 12 TB | `8CJZX4WE` | `ata-HUH721212ALE601_8CJZX4WE` | `sdg` | `tank` RAIDZ1 member |
-| `h-T97E` | HGST HUH721212ALE601 12 TB | `8CG7T97E` | `ata-HUH721212ALE601_8CG7T97E` | `sdi` | `tank` RAIDZ1 member |
-| `s-768C` | Crucial BX500 480 GB | `2422E8B6768C` | `ata-CT480BX500SSD1_2422E8B6768C` | `sdb` | `tank` special-vdev mirror member (on LSI) |
-| `s-8162` | Crucial BX500 480 GB | `2506E9A58162` | `ata-CT480BX500SSD1_2506E9A58162` | `sdf` | `tank` special-vdev mirror member (on LSI) |
-| `s-3255` | WD Blue SA510 500 GB | `244964803255` | `ata-WD_Blue_SA510_2.5_500GB_244964803255` | `sda` | `tank` special-vdev mirror member **+ `/boot` ESP** (recabled to onboard `ata1`) |
-| `s-3100` | Crucial MX100 512 GB | `15090EE23100` | `ata-Crucial_CT512MX100SSD1_15090EE23100` | `sdd` | ⚠ **failed on first write — dropped from the special vdev** |
-| `s-9545` | SATA SSD (generic) 224 GB | `19013024009545` | `ata-SATA_SSD_19013024009545` | `sdh` | **midden** — `/var/log/journal` + nix build scratch (no longer `/boot`) |
-| — | SPCC M.2 PCIe SSD 932 GB | `AA2300905N401KG00206` | `nvme-SPCC_M.2_PCIe_SSD_AA2300905N401KG00206` | `nvme0n1` | LUKS root (`cryptroot`) + swap + vestigial ESP |
+| `h-HJDH` | HGST HUH721212ALE601 12 TB | `*HJDH` | `ata-HUH721212ALE601_*HJDH` | `sdc` | `tank` RAIDZ1 member |
+| `h-NS3Y` | HGST HUH721212ALE601 12 TB | `*NS3Y` | `ata-HUH721212ALE601_*NS3Y` | `sde` | `tank` RAIDZ1 member |
+| `h-X4WE` | HGST HUH721212ALE601 12 TB | `*X4WE` | `ata-HUH721212ALE601_*X4WE` | `sdg` | ✖ **replaced by `h-YWAH` 2026-10-11** — failing (below); LUKS-erased, pulled, RMA to seller (`MANUAL-STEPS.md` §21) |
+| `h-YWAH` | HPE MB012000GWDFE (= HUH721212ALE604) 12 TB | `*YWAH` | `ata-MB012000GWDFE_*YWAH` | — | `tank` RAIDZ1 member since 2026-10-11, cage A bay `A4`. Used, SMART hours reset; HPE firmware has no 197, so its early warning is `smartctl -l devstat`, scrubs and self-tests |
+| `h-T97E` | HGST HUH721212ALE601 12 TB | `*T97E` | `ata-HUH721212ALE601_*T97E` | `sdi` | `tank` RAIDZ1 member |
+| `s-768C` | Crucial BX500 480 GB | `*768C` | `ata-CT480BX500SSD1_*768C` | `sdb` | `tank` special-vdev mirror member (on LSI). ⚠ Attr 5 reads `000 FAILING_NOW` with raw 0, already so in `hardware-profile-2026-08-31.txt`: its spare pool (attr 180) reads 0, where `s-8162`'s reads 28. Every other counter is clean, so smartd ignores the flag and warns only if raw 5 moves (`configuration.nix`). First to come out when a 4th SSD arrives: `s-3296` (P210 512 GB, in the drawer since 2026-12-05) |
+| `s-8162` | Crucial BX500 480 GB | `*8162` | `ata-CT480BX500SSD1_*8162` | `sdf` | `tank` special-vdev mirror member (on LSI) |
+| `s-3255` | WD Blue SA510 500 GB | `*3255` | `ata-WD_Blue_SA510_2.5_500GB_*3255` | `sda` | `tank` special-vdev mirror member **+ `/boot` ESP** (recabled to onboard `ata1`) |
+| `s-3100` | Crucial MX100 512 GB | `*3100` | `ata-Crucial_CT512MX100SSD1_*3100` | `sdd` | ✖ **written off 2026-10-06** — failed on first write; pulled 2026-10-06 |
+| `s-9545` | SATA SSD (generic) 224 GB | `*9545` | `ata-SATA_SSD_*9545` | `sdh` | **midden** — `/var/log/journal` + nix build scratch (no longer `/boot`) |
+| — | SPCC M.2 PCIe SSD 932 GB | `*0206` | `nvme-SPCC_M.2_PCIe_SSD_*0206` | `nvme0n1` | LUKS root (`cryptroot`) + swap + vestigial ESP |
 
 Notes on the built pool:
 - **`tank` ≈ 31.6 TiB usable.** `ashift=12` (forced — these are 512e drives with
@@ -101,11 +102,26 @@ Notes on the built pool:
   the LSI to onboard `ata1` so the firmware can UEFI-boot its ESP.
 - `s-3100` (MX100) carried leftover Unraid-era partitions and was earmarked to host
   both `/boot` and a special-vdev partition; **it failed on its first write**, so
-  it hosts neither. It is out of the pool entirely, pending a decision on retiring
-  or retesting it.
+  it hosts neither. **Written off 2026-10-06** — not retested, not a spare.
+  Pulled 2026-10-06 with sidepool's disks.
 - The four 12 TB spinners' original array data was copied to `sidepool` before the
   destructive RAIDZ1 create; that copy is what is now being read back (read-only)
   onto `tank`.
+
+> **⚠ 2026-10-02 — `h-X4WE` is failing; replacement tracked in `MANUAL-STEPS.md`
+> §21.** Scrutiny flagged it Failed on 2026-10-01. Read with `smartctl` the next
+> day: **197 Current_Pending 184**, **198 Offline_Uncorrectable 46** (23 a day
+> earlier), 5 Reallocated 7, at 34,745 power-on hours. Overall health still
+> reads PASSED, which is the drive's own loose threshold, not reassurance. The
+> pool has not noticed: `tank` ONLINE, zero READ/WRITE/CKSUM on every member, and
+> the monthly scrub that finished 2026-10-01 repaired 0 B. The bad sectors sit
+> where ZFS has not read; the drive's own offline scan found them. The other
+> three spinners read 0 on 5/197/198/199, so this is one disk wearing out, not
+> the batch.
+>
+> **Resolved 2026-10-11:** `zpool replace` onto `h-YWAH` resilvered 4.32T in
+> 18:53:42 with 0 errors; X4WE gave no READ errors throughout (5 = 14, 197 = 184,
+> 198 = 70 at the end). Cold boot afterwards imported `tank` with the new member.
 
 ### `sidepool` — a fifth pool, missing from the 2026-08-07 Main-tab reading above
 
@@ -114,6 +130,9 @@ Notes on the built pool:
 `lsblk`-ing the whole machine and finding four `crypto_LUKS` disks that
 matched none of the serials above. Called `sidepool` by the owner; functions
 as Unraid's staging area for the migration.
+
+> **Update 2026-10-06 — pulled.** All four disks left the case (with the MX100);
+> LSI ports 2–7 are now empty. Contents already live in `tank/backups/sidepool-pools`.
 
 > **Update 2026-09-01 — reconnected on the LSI HBA for the copy-back.** Kept
 > physically out during `tank`'s destructive create, `sidepool`'s four disks are
@@ -124,10 +143,10 @@ as Unraid's staging area for the migration.
 
 | Serial | Size | Model | LUKS |
 |---|---|---|---|
-| `76HE4XDAS` | 2.7 TB | TOSHIBA DT01ACA300 | yes |
-| `WD-WXD2D534CY72` | 3.6 TB | WDC WD40EFAX-68JH4N1 | yes |
-| `WD-WXM2D72D3V35` | 3.6 TB | WDC WD40EFPX-68C6CN0 | yes |
-| `WD-WXD2D534CJE9` | 3.6 TB | WDC WD40EFAX-68JH4N1 | yes |
+| `*XDAS` | 2.7 TB | TOSHIBA DT01ACA300 | yes |
+| `WD-*CY72` | 3.6 TB | WDC WD40EFAX-68JH4N1 | yes |
+| `WD-*3V35` | 3.6 TB | WDC WD40EFPX-68C6CN0 | yes |
+| `WD-*CJE9` | 3.6 TB | WDC WD40EFAX-68JH4N1 | yes |
 
 **One btrfs filesystem spanning all four** (`blkid` shows a shared `UUID` plus
 a per-device `UUID_SUB` — btrfs's own multi-device signature), ~13.5 TB raw,
@@ -191,7 +210,7 @@ has been wiped and handed to NixOS.
 
 | ID | Device | Size | Full serial | Notes |
 |---|---|---|---|---|
-| `m2-140B` | **Silicon Power UD90**, M.2 **2230**, NVMe PCIe Gen 4 ×4, on a PCIe adapter | 1 TB | `23049339-090140B` | Intended root, replacing `s-5509`. **No physical label** — no cable to trace, unambiguous by location, and no room on the card. Identifier is for inventory only. |
+| `m2-140B` | **Silicon Power UD90**, M.2 **2230**, NVMe PCIe Gen 4 ×4, on a PCIe adapter | 1 TB | `*140B` | Intended root, replacing `s-5509`. **No physical label** — no cable to trace, unambiguous by location, and no room on the card. Identifier is for inventory only. |
 
 Read off the drive's own label 2026-08-07 and confirmed by the owner. **2230, not
 2242** as an earlier revision recorded.
@@ -277,8 +296,8 @@ Worth stating because it decides where documentation comes from.
 |---|---|
 | System manufacturer | **Seneca** (Seneca Data, a US integrator) |
 | System product | **`pro499926`** |
-| System serial | `1212363` |
-| Baseboard | Supermicro **X9SCL/X9SCM**, version `1.11A`, serial `ZM148S009088` |
+| System serial | `*2363` |
+| Baseboard | Supermicro **X9SCL/X9SCM**, version `1.11A`, serial `*9088` |
 | Chassis, **actual** | **Chenbro `SR20969`** — SR209-series ATX tower. Suffix read as `-01`, ⚠ last character uncertain |
 | Originally sold as | A **Windows Storage Server 2012 Workgroup** appliance |
 
@@ -383,12 +402,22 @@ is moot for a single column.
 > bottom. With one column there is no left/right to confuse, so `A1` is the top
 > from either side.
 
+**Read by label, 2026-10-11** (case open for the X4WE→YWAH swap, MANUAL-STEPS
+§21; label photos in `fleet-inventory`); ports from sysfs the same day. The
+bays do not map to ports in order, so trust this table, not the pattern:
+
 | Bay | Feeding port | Disk |
 |---|---|---|
-| `A1` | ⟨TBD⟩ | ⟨TBD⟩ |
-| `A2` | ⟨TBD⟩ | ⟨TBD⟩ |
-| `A3` | ⟨TBD⟩ | ⟨TBD⟩ |
-| `A4` | ⟨TBD⟩ | ⟨TBD⟩ |
+| `A1` | onboard C204 `ata5` | `h-HJDH` (HGST label) |
+| `A2` | onboard C204 `ata6` | `h-T97E` (WD label) |
+| `A3` | onboard C204 `ata3` | `h-NS3Y` (HGST label) |
+| `A4` | onboard C204 `ata4` | `h-YWAH` (HPE label) — `h-X4WE`'s bay until 2026-10-11 |
+
+**The backplane carries no 3.3 V** — it is fed by Molex. So power-disable (SATA
+pin 3) never engages in this cage, and that is the only reason it went unnoticed:
+both `h-YWAH` (ALE604) *and* `h-X4WE` (ALE601) stay dark on a PSU SATA lead and
+only spin up in the cage or on a no-3.3 V adapter. Assume every HC520 here
+honours it.
 
 **Fill the port column by measurement.** Hotswap makes it directly observable,
 and it is quicker than tracing:
@@ -401,6 +430,101 @@ readlink -f /sys/block/sdX/device         # → …/0000:00:1f.2/ata7/… — co
 If the four 12 TB caddies get labelled first, the insertions are unnecessary:
 read each disk's `sdX` from its serial and resolve the controller from sysfs
 directly.
+
+### Verifying every disk from the initrd
+
+Before any boot that follows cabling work, check the disks at the unlock prompt,
+before the passphrase. It only reads, so nothing changes, and a fault found
+here costs a power-off, not a degraded `tank`. First run 2026-10-25: every
+check passed and every port matched the expected column below.
+
+⚠ **The initrd has no `grep`, `lsblk`, `blkid`, `smartctl`, `cryptsetup` or
+`zpool`.** It ships bash, coreutils, `find`, `less`, systemd (`udevadm`,
+`journalctl`), kmod, lvm2 and btrfs-progs. Everything below is plain bash over
+`/dev/disk/by-*`, `/sys` and the kernel journal.
+
+```sh
+ssh -p 2222 root@galactica.internal          # plain ssh, not unlock-galactica
+udevadm settle --timeout=60                  # the LSI probes slower than onboard
+```
+
+**1. Presence, by serial.** Nine `OK` lines: four RAIDZ1 spinners, three
+special-vdev SSDs (3255 also holds `/boot`), midden and the NVMe root. The
+patterns end in the serial, so `-part*` links don't match.
+
+```sh
+for d in ata-*_*HJDH ata-*_*NS3Y ata-*_*T97E ata-*_*YWAH \
+         ata-*_*768C ata-*_*8162 ata-*_*3255 ata-*_*9545 nvme-*_*0206; do
+  set -- /dev/disk/by-id/$d
+  if [ -e "$1" ]; then echo "OK    $d -> $(readlink -f "$1")"
+  else                 echo "MISS  $d"; fi
+done
+```
+
+**2. Readable headers, by UUID.** udev reads the LUKS and filesystem headers
+itself, so a UUID link means the disk answers reads, not just that it is on the
+bus. In order: cryptroot; HJDH, NS3Y, T97E, YWAH, 3255, 768C, 8162 (crypttab in
+`configuration.nix`); cryptlogs; nix-build scratch; the `/boot` ESP.
+
+```sh
+for u in 0f3c74bc-87df-4c14-915f-c46741962b38 \
+         0e3ffb41-6b97-4a7d-9581-27c6987ef21c d55d13e2-91b1-4bba-96da-2f25facee673 \
+         dbf28412-07e7-4b61-8afa-33c38bd6d1f6 8688b77c-28d9-49a1-a1c5-75210cdc2d7f \
+         016d6496-2bc1-456d-bdcc-21ca45436d5e f0a8f677-290b-4607-9422-d3cbd43b7666 \
+         2fccd949-3fad-4a91-a218-c55aab11c553 b44e545c-b4b3-4037-a263-d5a522933b37 \
+         644dbaff-563a-415f-877b-11d41ed8cb89 0B82-159C; do
+  [ -e /dev/disk/by-uuid/$u ] && echo "OK    $u" || echo "MISS  $u"
+done
+```
+
+**3. Ports.** Compare against cage A's table above and the expected column
+below. The LSI shows as `hostN`, not `ataN`.
+
+```sh
+re='(0000:[0-9a-f:.]+)/(ata[0-9]+|host[0-9]+)'
+for b in /sys/block/sd*; do
+  [[ $(readlink -f $b/device) =~ $re ]]
+  printf '%-5s %-28s %s %s\n' "${b##*/}" "$(cat $b/device/model)" \
+    "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+done
+```
+
+| Disk | Expected |
+|---|---|
+| `h-HJDH`, `h-T97E`, `h-NS3Y`, `h-YWAH` | `00:1f.2` `ata5`, `ata6`, `ata3`, `ata4` (cage A) |
+| `s-3255` | `00:1f.2` `ata1`. Required: the BIOS UEFI-boots only the C204 |
+| `s-9545` | `00:1f.2` `ata2` |
+| `s-768C`, `s-8162` | LSI `02:00.0`, `hostN` |
+
+**4. Link speed and errors.** `ata1`/`ata2` should read `6.0 Gbps` and
+`ata3`–`ata6` `3.0 Gbps` (§4: that is this board, not a fault). The second loop
+should print nothing; a line naming an `ataN` points at that cable or caddy.
+
+```sh
+ok='SATA link|Attached SCSI disk|LSISAS'
+journalctl -k -b --no-pager -o cat | while IFS= read -r l; do
+  [[ $l =~ $ok ]] && echo "$l"; done
+bad='hard resetting|serror|exception emask|failed command|link is slow|i/o error'
+shopt -s nocasematch
+journalctl -k -b --no-pager -o cat | while IFS= read -r l; do
+  [[ $l =~ $bad ]] && echo "$l"; done
+shopt -u nocasematch
+```
+
+**Reading a failure:**
+
+- **An HC520 is missing from step 1** with its bay looking fine: power-disable,
+  as above. Power off, then use the cage or a no-3.3 V adapter.
+- **In step 1 but not step 2:** it answers but its header doesn't read. Don't
+  unlock; power off and reseat it.
+- **A `tank` member is missing:** unlocking is still safe. Every crypttab line
+  is `nofail`, so `tank` imports degraded. Fix it before the next scrub.
+- **`s-3255` is missing:** the firmware stops before the initrd, since it holds
+  `/boot`.
+
+**After the unlock** the initrd's blind spots are visible: `zpool status -v
+tank` (7 members ONLINE, 0/0/0) and `ls /dev/mapper/` (cryptroot, cryptlogs,
+the 7 `array-*`/`special-*`).
 
 ---
 
@@ -468,6 +592,21 @@ failing to link — which is the ASM1166's §1 signature. It was in a slot for t
 run and did not enumerate. See `PLATFORM.md` §6e; that result is confounded and
 is not yet a verdict on the card.
 
+### Slot connectors and the PSU — owner-stated 2026-11-24
+
+| Fact | Value | Status |
+|---|---|---|
+| Physical slot connectors | **All four x8** | Confirmed by the owner, and it agrees with the Supermicro manual |
+| Open-ended? | ⟨unchecked⟩ | **Open** — see §7 |
+| PSU | **420 W** | Wattage only. Make, model, 12 V rail rating and spare PCIe aux leads are ⟨unrecorded⟩ |
+
+⚠ **Whether a slot is open-ended decides whether a GPU can go in at all.**
+Nearly every GPU has a physical x16 connector. A closed x8 slot needs a riser
+or a card with a genuinely narrower edge. 420 W is already carrying the Xeon,
+eight 3.5" spinners, the SSDs and the LSI, so budget a slot-powered card
+(≤75 W) unless the spare aux leads are confirmed. This settles the "PSU headroom
+unrecorded" gap in `docs/LOCAL-INFERENCE.md` §5.
+
 ### ✅ The current cabling is already the bare-metal optimum — do not re-run it
 
 `ata1`/`ata2` are the C204's two **6 Gb/s** ports and `ata3`–`ata6` its four
@@ -529,6 +668,10 @@ convention — likely counting from the bracket end — and record it here.
 The BD-ROM moves to an **external USB3 enclosure** and does not return to SATA.
 That frees the SATA port the port budget above depends on, so it is not optional.
 
+Today it is still on SATA (owner-stated 2026-11-28; port unrecorded), and ARM
+rips from it there (`arm.nix`). The container finds the drive by itself, so the
+move to USB needs no config change, only a `docker-arm` restart after plugging in.
+
 ⚠ The C204 has no USB3 of its own — it exists on this machine only via the
 ASM1042 add-in card (`PLATFORM.md` §10). On an onboard port the enclosure runs at
 USB2, roughly 35 MB/s against a BD-ROM's ~54 MB/s at 12x: fine for playback,
@@ -542,7 +685,7 @@ mildly slower for ripping.
 
 ```
 h-HJDH
-h-X4WE
+h-YWAH
 h-T97E
 h-NS3Y
 s-3255
@@ -577,17 +720,18 @@ The other cages need enumerating before their cables can be labelled at all.
 
 ```csv
 id,form,recording,serial_suffix,serial_full,model,size,location,role,colour,physical_label
-h-HJDH,hdd35,cmr,HJDH,8DKUHJDH,HUH721212ALE601,12TB,cage-A,array,,yes
-h-X4WE,hdd35,cmr,X4WE,8CJZX4WE,HUH721212ALE601,12TB,cage-A,array,,yes
-h-T97E,hdd35,cmr,T97E,8CG7T97E,HUH721212ALE601,12TB,cage-A,array,,yes
-h-NS3Y,hdd35,cmr,NS3Y,8DJPNS3Y,HUH721212ALE601,12TB,cage-A,array,,yes
-s-3255,ssd25,,3255,244964803255,WD Blue SA510,500GB,internal,cache,,yes
-s-9545,ssd25,,9545,19013024009545,SATA SSD,223.6GB,internal,fastservices,,yes
-s-768C,ssd25,,768C,2422E8B6768C,Crucial BX500,480GB,internal,pool,,yes
-s-8162,ssd25,,8162,2506E9A58162,Crucial BX500,480GB,internal,pool,,yes
-s-3100,ssd25,,3100,15090EE23100,Crucial MX100,512GB,internal,unassigned,,yes
-s-5509,ssd25,,5509,50026B7239015509,Kingston SH103S3120G,120GB,internal,retiring,,no
-m2-140B,m2-nvme,,140B,23049339-090140B,Silicon Power UD90 2230,1TB,pcie-adapter,root,,no
+h-HJDH,hdd35,cmr,HJDH,*HJDH,HUH721212ALE601,12TB,cage-A,array,,yes
+h-X4WE,hdd35,cmr,X4WE,*X4WE,HUH721212ALE601,12TB,rma,retired,,yes
+h-YWAH,hdd35,cmr,YWAH,*YWAH,MB012000GWDFE,12TB,cage-A,array,,no
+h-T97E,hdd35,cmr,T97E,*T97E,HUH721212ALE601,12TB,cage-A,array,,yes
+h-NS3Y,hdd35,cmr,NS3Y,*NS3Y,HUH721212ALE601,12TB,cage-A,array,,yes
+s-3255,ssd25,,3255,*3255,WD Blue SA510,500GB,internal,cache,,yes
+s-9545,ssd25,,9545,*9545,SATA SSD,223.6GB,internal,fastservices,,yes
+s-768C,ssd25,,768C,*768C,Crucial BX500,480GB,internal,pool,,yes
+s-8162,ssd25,,8162,*8162,Crucial BX500,480GB,internal,pool,,yes
+s-3100,ssd25,,3100,*3100,Crucial MX100,512GB,internal,unassigned,,yes
+s-5509,ssd25,,5509,*5509,Kingston SH103S3120G,120GB,internal,retiring,,no
+m2-140B,m2-nvme,,140B,*140B,Silicon Power UD90 2230,1TB,pcie-adapter,root,,no
 ```
 
 **All four 12 TB disks are CMR** — the HGST Ultrastar He12 line is conventional
@@ -611,12 +755,13 @@ drawer is, so the answer is currently no on both counts.
 | ~~Confirm the encryption inferences in §2~~ | ~~Unraid Main tab~~ | **Closed 2026-08-07** — all confirmed |
 | ~~MX100 / `btrfs device remove missing` state~~ | ~~Unraid~~ | **Closed 2026-08-07** — completed; disk unassigned |
 | **Enumerate the non-primary cages** | Case open | Six installed disks recorded only as "internal" |
-| **Port-to-bay mapping for cage A** | Hotswap insertion + sysfs | Printing cable labels |
+| ~~Port-to-bay mapping for cage A~~ | ~~sysfs from serial~~ | **Closed 2026-10-11** — §3 table |
 | ~~`s-3100` actual state after the `/mnt/services` btrfs removal~~ | ~~Unraid, `btrfs filesystem show`~~ | **Closed 2026-08-07** — duplicate of the row above; §1 and §2 both carry the answer (unassigned, NTFS, unmounted) |
 | Enumerate the other cages — letters, arrangement, type | Eyes | Bay identifiers and cable labels for six of ten disks |
 | Port-to-bay mapping | Measure it — hotswap insertion + sysfs, see §3 | All cable labels |
 | Which two onboard ports are 6Gb/s | Board manual or silkscreen | Final disk placement |
 | ASM1166 port numbering convention | A decision, if cables run there | Any ASM1166 cable labels |
+| Are any PCIe slots open-ended? PSU make/model and spare aux leads | Eyes, case open | Any GPU purchase (§4) |
 
 The first three are readable from the running machine. The rest need the case
 open, and the natural moment is whichever service window does the recabling.
