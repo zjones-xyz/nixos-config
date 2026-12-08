@@ -1,9 +1,26 @@
-{ config, pkgs, lib, claudeDesktop, askimoDesktop, zenBrowser, operaBrowser, pkgsApps, withBambuddyCa, ... }:
+{ config, osConfig, pkgs, lib, claudeDesktop, askimoDesktop, zenBrowser, operaBrowser, kimiCli, hermesAgent, pkgsApps, ... }:
 
 let
   # Built against pkgsApps, the nixpkgs Orca comes from, so the plugin's
   # libstdc++/OpenSSL match the process that dlopens it.
   openBambooNetworking = pkgsApps.callPackage ../../pkgs/open-bamboo-networking.nix { };
+  # Orca 2.5 keys the plugin by its AA.BB.CC series (02.03.00), not the build.
+  orcaPluginSeries = lib.substring 0 8 openBambooNetworking.pluginVersion;
+  # Stands in for libnvcuvid in Discord's sandbox: refuses NVDEC decoders and
+  # passes everything else (NVENC's private calls) to the real library, which
+  # the sandbox binds over lib/real/. 801 = CUDA_ERROR_NOT_SUPPORTED.
+  nvcuvidNoDecode = pkgsApps.runCommandCC "libnvcuvid-nodecode" { } ''
+    mkdir -p $out/lib/real
+    : > empty.c
+    $CC -shared -Wl,-soname,libnvcuvid-real.so -o $out/lib/real/libnvcuvid-real.so empty.c
+    cat > shim.c <<'C'
+    int cuvidCreateDecoder(void *decoder, void *info) { return 801; }
+    int cuvidGetDecoderCaps(void *caps) { return 801; }
+    C
+    $CC -shared -fPIC -Wl,-soname,libnvcuvid.so.1 -Wl,--no-as-needed \
+      -L$out/lib/real -lnvcuvid-real -Wl,-rpath,$out/lib/real \
+      -o $out/lib/libnvcuvid.so.1 shim.c
+  '';
 in
 {
   imports = [
@@ -75,6 +92,16 @@ in
     # build-from-source-when-available reason claude-code isn't the -bin
     # variant either).
     gemini-cli
+    # More terminal coding agents. On the app lane: they ship weekly and the
+    # release's copies are months behind. Kimi and Hermes aren't in nixpkgs
+    # and come from their upstream flakes (flake.nix; Hermes on its own pin).
+    pkgsApps.codex
+    pkgsApps.github-copilot-cli
+    pkgsApps.opencode
+    pkgsApps.pi-coding-agent
+    pkgsApps.qwen-code
+    kimiCli
+    hermesAgent
     # ChatGPT desktop: nixpkgs' `chatgpt` package unpacks a .dmg and is
     # darwin-only (see hosts/serenity, via modules/darwin/homebrew.nix) —
     # OpenAI ships no official Linux client. The only Linux option is a
@@ -83,7 +110,31 @@ in
     # not worth the trust trade for a client that's also just a browser tab
     # away. Same call as Brain.fm below: web app via firefox/chrome.
 
-    pkgsApps.discord
+    # NVDEC segfaults Discord's renderer mid-call, so inside Discord's sandbox
+    # only, libnvcuvid is swapped for nvcuvidNoDecode: decode falls back to
+    # software, NVENC keeps working, and 1.0.171's screenshare needs NVENC
+    # (MANUAL-STEPS.md §21). bwrap won't mount over a symlink, hence readlink
+    # at launch.
+    (pkgsApps.discord.override {
+      buildFHSEnv = args: pkgsApps.buildFHSEnv (args // {
+        extraBwrapArgs = [
+          ''--ro-bind "$(${pkgs.coreutils}/bin/readlink -f /run/opengl-driver/lib/libnvcuvid.so.1)" ${nvcuvidNoDecode}/lib/real/libnvcuvid-real.so''
+          ''--ro-bind ${nvcuvidNoDecode}/lib/libnvcuvid.so.1 "$(${pkgs.coreutils}/bin/readlink -f /run/opengl-driver/lib/libnvcuvid.so.1)"''
+        ];
+      });
+      # The build_info.json half of nixpkgs#596428: from 1.0.171 Discord only
+      # finds its bundled modules through it. Drop once the lane carries it (#291).
+      unwrappedDiscord = pkgsApps.discord.unwrappedDiscord.overrideAttrs (old: {
+        nativeBuildInputs = old.nativeBuildInputs ++ [ pkgsApps.jq ];
+        postInstall = (old.postInstall or "") + ''
+          for app in $out/opt/*/; do
+            jq --arg root "''${app}modules" '. + { disableUpdater: true, localModulesRoot: $root }' \
+              "$app/resources/build_info.json" > build_info.json
+            install -m444 build_info.json "$app/resources/build_info.json"
+          done
+        '';
+      });
+    })
     pkgsApps.ferdium
     pkgsApps.signal-desktop
     pkgsApps.slack
@@ -91,7 +142,7 @@ in
     obsidian
     spotify
     # Ahead of nixpkgs-apps (8.0.11 on unstable) — drop once it catches up.
-    (pkgsApps.ticktick.overrideAttrs (finalAttrs: old: {
+    (pkgsApps.ticktick.overrideAttrs (finalAttrs: _old: {
       version = "8.0.20";
       src = fetchurl {
         url = "https://d2atcrkye2ik4e.cloudfront.net/download/linux/linux_deb_x64/ticktick-${finalAttrs.version}-amd64.deb";
@@ -175,6 +226,11 @@ in
     # Epic/GOG/Amazon Prime Gaming — same rationale as itch above: lutris has
     # no native store integration for these either.
     heroic
+
+    # Native mod manager (Nexus downloads, LOOT load order) for Skyrim SE,
+    # Starfield and Cyberpunk. Vortex is Windows-only and the Nexus Mods App
+    # was discontinued — DECISIONS.md "Limo as the mod manager".
+    limo
 
     # Parametric GUI CAD, pairs with openscad (script-only) in the 3D-printing
     # pipeline.
@@ -267,7 +323,11 @@ in
     # claude-desktop-debian flake input via home-manager.extraSpecialArgs in
     # flake.nix — the FHS-wrapped variant, needed for MCP servers to work
     # (they shell out to npx/uvx/etc. expecting a standard FHS layout).
-    claudeDesktop
+    # Upstream's env has no python3 and no hook to add packages, so it rides
+    # in on the `uv` argument — the env's /usr/bin gets both.
+    (claudeDesktop.override {
+      uv = pkgs.symlinkJoin { name = "uv-with-python3"; paths = [ pkgs.uv pkgs.python3 ]; };
+    })
     # Askimo — multi-LLM desktop chat client (ChatGPT/Claude/Gemini/Ollama),
     # not in nixpkgs. askimoDesktop comes from pkgs/askimo.nix via
     # home-manager.extraSpecialArgs in flake.nix — see that file's comment
@@ -287,17 +347,47 @@ in
     # this host's NVIDIA GPU (nixpkgs#522161) — keep it.
     (pkgsApps.bambu-studio.override { withNvidiaGLWorkaround = true; })
     # No GL workaround (its Zink route regresses Orca; DECISIONS.md), but its
-    # WebKit pages render black on NVIDIA without this one variable. The
-    # Bambuddy CA is baked into the package; the variable is a thin wrapper.
-    (pkgs.symlinkJoin {
-      inherit (pkgsApps.orca-slicer) name meta;
-      paths = [ (withBambuddyCa "OrcaSlicer" pkgsApps.orca-slicer) ];
+    # WebKit pages render black on NVIDIA without this one variable.
+    # Bambuddy's CA: Orca's network plugin trusts printers only via the
+    # printer.cer under its compiled-in resources dir, so bwrap binds a patched
+    # copy over it and the cached package is kept (DECISIONS.md, MANUAL-STEPS §#166).
+    (let
+      orca = pkgsApps.orca-slicer;
+      cer = "${orca}/share/OrcaSlicer/cert/printer.cer";
+      patchedCer = pkgs.runCommand "orca-printer.cer" { } ''
+        # Else bwrap would cover a printer.cer Orca no longer reads.
+        grep -rqF "${orca}/share/OrcaSlicer" ${orca}/bin \
+          || { echo "orca-slicer: binary no longer names ${orca}/share/OrcaSlicer" >&2; exit 1; }
+        cat ${cer} > $out
+        [ -z "$(tail -c1 $out)" ] || echo >> $out
+        cat ${../../certs/bambuddy-vp-ca.crt} >> $out
+      '';
+    in pkgs.symlinkJoin {
+      inherit (orca) name meta;
+      paths = [ orca ];
       nativeBuildInputs = [ pkgs.makeWrapper ];
       postBuild = ''
-        wrapProgram $out/bin/orca-slicer --set WEBKIT_DISABLE_DMABUF_RENDERER 1
+        rm $out/bin/orca-slicer
+        makeWrapper ${pkgs.bubblewrap}/bin/bwrap $out/bin/orca-slicer \
+          --add-flags "--dev-bind / / --ro-bind ${patchedCer} ${cer} -- ${orca}/bin/orca-slicer" \
+          --set WEBKIT_DISABLE_DMABUF_RENDERER 1
       '';
     })
   ];
+
+  # ── Java 21 (LTS) for tech screens ──────────────────────────────────────────
+  # programs.java rather than a bare package so JAVA_HOME is set for IDEs and
+  # build tools. Release nixpkgs: a toolchain, not an app-lane app.
+  programs.java = {
+    enable = true;
+    package = pkgs.jdk21;
+  };
+
+  # ── Go toolchain ────────────────────────────────────────────────────────────
+  # Release nixpkgs, like Java above: a toolchain, not an app-lane app.
+  # `go install` lands in ~/go/bin, which HM's module doesn't put on PATH.
+  programs.go.enable = true;
+  home.sessionPath = [ "${config.home.homeDirectory}/go/bin" ];
 
   # ── kitty: launch zsh directly, not the login shell ─────────────────────────
   # Login shell stays bash (predictable non-interactive `ssh z@host cmd`
@@ -403,6 +493,17 @@ in
   xdg.mimeApps =
     let
       vivaldi = [ "vivaldi-stable.desktop" ];
+      # Dux Files claims these too and sorts ahead of Ark in mimeinfo.cache,
+      # where it would extract on open instead of showing the archive.
+      archives = lib.genAttrs [
+        "application/zip" "application/x-tar" "application/gzip"
+        "application/x-compressed-tar" "application/x-bzip2"
+        "application/x-bzip2-compressed-tar" "application/x-xz"
+        "application/x-xz-compressed-tar" "application/zstd"
+        "application/x-zstd-compressed-tar" "application/x-lzma"
+        "application/x-lzma-compressed-tar" "application/x-7z-compressed"
+        "application/vnd.rar" "application/x-cpio"
+      ] (_: [ "org.kde.ark.desktop" ]);
     in
     {
       enable = true;
@@ -412,8 +513,18 @@ in
         "x-scheme-handler/https" = vivaldi;
         "x-scheme-handler/about" = vivaldi;
         "x-scheme-handler/unknown" = vivaldi;
-      };
+        # Dux Files (modules/nixos/dux-files.nix) opens folders.
+        "inode/directory" = [ "dev.duxlabs.files.desktop" ];
+      } // archives;
     };
+
+  # ── "Show in folder" → Dux Files, not Nautilus ─────────────────────────────
+  # Both ship a D-Bus activation file for org.freedesktop.FileManager1, and
+  # Nautilus's in the profile dirs would be read first and win. dbus-broker
+  # reads $XDG_DATA_HOME before those, so this copy wins instead. Nautilus
+  # stays installed: niri's GNOME portal uses it for open/save dialogs.
+  xdg.dataFile."dbus-1/services/org.freedesktop.FileManager1.service".source =
+    "${osConfig.programs.dux-files.package}/share/dbus-1/services/dev.duxlabs.files.FileManager1.service";
 
   # Vicinae has no built-in global-shortcut support by design — the DE's own
   # shortcut mechanism binds its CLI toggle. A plain single-Exec desktop
@@ -435,42 +546,35 @@ in
     $DRY_RUN_CMD ${pkgs.kdePackages.kservice}/bin/kbuildsycoca6 $VERBOSE_ARG
   '';
 
-  # ── DankMaterialShell settings: seed-only-if-missing ────────────────────────
-  # DMS's own settings.json and plugin_settings.json are deliberately NOT
-  # Home-Manager-managed (no home.file/xdg.configFile, in-store or
-  # mkOutOfStoreSymlink alike) — DMS saves both via an atomic
-  # write-temp-then-rename, which severs any symlink at that path on the
-  # very first GUI change instead of writing through it. See
-  # scripts/dms-settings.sh and DECISIONS.md for the full reasoning.
-  #
-  # This just seeds a fresh host — one with no live file yet — from the
-  # repo's checkpoints (hosts/pegasus/dms-settings.json and
-  # dms-plugin-settings.json, created by `dms-settings-snapshot`), so a
-  # rebuild-from-scratch starts from the last-known-good config instead of
-  # DMS's own defaults. Each check is independent and never touches an
-  # existing live file, so it can't clobber an in-progress GUI experiment —
-  # that traffic only ever flows explicitly, via dms-settings-snapshot/
-  # -restore/-diff above.
+  # ── Dux Shell (DMS) settings: seed-only-if-missing ──────────────────────────
+  # Not Home-Manager-managed: Dux's atomic rename-writes sever symlinks. Seeds
+  # each missing live file from the PRIVATE dux-state checkpoints at
+  # ~/dux-state (no clone, no seed); never touches an existing file. Changes
+  # flow only via dms-settings-snapshot/-restore/-diff. See DECISIONS.md.
   home.activation.seedDmsSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    DMS_DIR="$HOME/.config/DankMaterialShell"
+    # Dux 2.0 renamed DankMaterialShell/ to dms/ and migrates on first launch.
+    # Until it has, keep writing to the legacy dir: seeding dms/ alongside it
+    # would make that migration a merge with conflicting settings.json files.
+    seed_dms_dir() { if [ -e "$1/dms" ] || [ ! -e "$1/DankMaterialShell" ]; then echo "$1/dms"; else echo "$1/DankMaterialShell"; fi; }
+    DMS_DIR="$(seed_dms_dir "''${XDG_CONFIG_HOME:-$HOME/.config}")"
     # session.json lives under XDG_STATE_HOME, not XDG_CONFIG_HOME — see
     # scripts/dms-settings.sh for what it holds and why it is checkpointed.
-    DMS_STATE_DIR="''${XDG_STATE_HOME:-$HOME/.local/state}/DankMaterialShell"
-    CHECKPOINTS="$HOME/nixos-config/hosts/pegasus"
+    DMS_STATE_DIR="$(seed_dms_dir "''${XDG_STATE_HOME:-$HOME/.local/state}")"
+    CHECKPOINTS="''${DMS_CHECKPOINT_REPO:-$HOME/dux-state}/hosts/${osConfig.networking.hostName}"
 
-    if [ ! -e "$DMS_DIR/settings.json" ] && [ -e "$CHECKPOINTS/dms-settings.json" ]; then
+    if [ ! -e "$DMS_DIR/settings.json" ] && [ -e "$CHECKPOINTS/settings.json" ]; then
       $DRY_RUN_CMD mkdir -p "$DMS_DIR"
-      $DRY_RUN_CMD cp "$CHECKPOINTS/dms-settings.json" "$DMS_DIR/settings.json"
+      $DRY_RUN_CMD cp "$CHECKPOINTS/settings.json" "$DMS_DIR/settings.json"
     fi
 
-    if [ ! -e "$DMS_DIR/plugin_settings.json" ] && [ -e "$CHECKPOINTS/dms-plugin-settings.json" ]; then
+    if [ ! -e "$DMS_DIR/plugin_settings.json" ] && [ -e "$CHECKPOINTS/plugin-settings.json" ]; then
       $DRY_RUN_CMD mkdir -p "$DMS_DIR"
-      $DRY_RUN_CMD cp "$CHECKPOINTS/dms-plugin-settings.json" "$DMS_DIR/plugin_settings.json"
+      $DRY_RUN_CMD cp "$CHECKPOINTS/plugin-settings.json" "$DMS_DIR/plugin_settings.json"
     fi
 
-    if [ ! -e "$DMS_STATE_DIR/session.json" ] && [ -e "$CHECKPOINTS/dms-session.json" ]; then
+    if [ ! -e "$DMS_STATE_DIR/session.json" ] && [ -e "$CHECKPOINTS/session.json" ]; then
       $DRY_RUN_CMD mkdir -p "$DMS_STATE_DIR"
-      $DRY_RUN_CMD cp "$CHECKPOINTS/dms-session.json" "$DMS_STATE_DIR/session.json"
+      $DRY_RUN_CMD cp "$CHECKPOINTS/session.json" "$DMS_STATE_DIR/session.json"
     fi
   '';
 
@@ -478,23 +582,25 @@ in
   # Bambu's stock network plugin aborts Orca 2.4.2 at startup (DECISIONS.md).
   # Orca dlopens plugins/libbambu_networking_<network_plugin_version>.so from
   # its data dir, so the open build is linked there and OrcaSlicer.conf is
-  # pointed at it. Orca owns that file, so only these keys are set, and only
-  # once it exists. Run book: MANUAL-STEPS.md §29.
-  xdg.configFile = lib.listToAttrs (map (so: {
-    name = "OrcaSlicer/plugins/${so}";
+  # pointed at it. Both use the series name: Orca renames anything else at
+  # startup. Orca owns the conf, so only these keys are set, and only once it
+  # exists. Run book: MANUAL-STEPS.md §29.
+  xdg.configFile = lib.mapAttrs' (link: so: {
+    name = "OrcaSlicer/plugins/${link}";
     value.source = "${openBambooNetworking}/plugins/${so}";
-  }) [
-    "libbambu_networking_${openBambooNetworking.pluginVersion}.so"
-    "libBambuSource.so"
-    "liblive555.so"
-  ]);
+  }) {
+    "libbambu_networking_${orcaPluginSeries}.so" =
+      "libbambu_networking_${openBambooNetworking.pluginVersion}.so";
+    "libBambuSource.so" = "libBambuSource.so";
+    "liblive555.so" = "liblive555.so";
+  };
 
   home.activation.orcaNetworkPlugin = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     conf="${config.xdg.configHome}/OrcaSlicer/OrcaSlicer.conf"
     if [ -f "$conf" ]; then
       tmp=$(mktemp)
       # network_plugin_skipped_versions is a ';'-joined string, not an array.
-      ${pkgs.jq}/bin/jq --arg v "${openBambooNetworking.pluginVersion}" '
+      ${pkgs.jq}/bin/jq --arg v "${orcaPluginSeries}" '
         .app.installed_networking = "true"
         | .app.network_plugin_version = $v
         | .app.network_plugin_remind_later = "true"

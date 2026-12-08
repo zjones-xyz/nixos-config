@@ -861,7 +861,9 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   set, worth knowing before committing.
   **No checkpoint committed yet** — `hosts/pegasus/dms-settings.json` only
   exists after `dms-settings-snapshot` is run on real hardware with a DMS
-  config worth keeping; nothing here fabricates one.
+  config worth keeping; nothing here fabricates one. *(Superseded: the
+  checkpoints were committed later and moved to private `dux-state` on
+  2026-10-25; see that entry.)*
   **Extended 2026-08-23** to also cover `plugin_settings.json` (per-plugin
   enabled flag + config — a second file DMS saves the same atomic way,
   separate from `settings.json`), and added a `diff` action (compares live
@@ -1160,7 +1162,9 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   before committing; this makes that look an informed one rather than one
   that depends on remembering. ⟨No checkpoint with real coordinates has been
   committed — `hosts/pegasus/dms-session.json` does not exist until someone
-  runs `snapshot` on the host.⟩
+  runs `snapshot` on the host.⟩ *(Corrected 2026-10-25: false. Three
+  2026-09-08 commits carry full-precision coordinates; see the `dux-state`
+  entry.)*
 - **`qt.platformTheme = "qt5ct"` set system-wide, accepting that it changes
   Qt theming in the Plasma and Dragonized sessions too, 2026-09-09.**
   DMS's "apply colours to Qt" button reported `failed to apply Qt colors`.
@@ -1263,6 +1267,12 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   renders in a Qt app was then confirmed too: qt6ct shows the matugen
   palette instead of stock Fusion grey. The feature has never worked on this
   host until now.
+  *Update 2026-10-21, Dux 2.0:* upstream fixed bug 2 on its own
+  (`49a639a3`, "qt: write real newlines…", upstream issue #3457, shipped in
+  v2.0.0), so its substitution stopped matching and was dropped — issue
+  #110's case 1, for that half only. Bug 1 is unchanged in 2.0: `qt.sh` still
+  hardcodes `DankMatugen.colors`, while matugen still writes the correct
+  `qt{5,6}ct/colors/matugen.conf`. That substitution stays.
 - **Plasma and COSMIC to be removed, deferred 2026-09-09 — and `desktop-plasma.nix`
   is not the file to delete when that happens.** Neither session is in daily use
   since niri became `defaultSession` (2026-09-01) and both had degraded; the
@@ -1437,6 +1447,8 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   collide on option definitions; for a newer service binary use
   `services.<x>.package` instead. This is the common community layering
   (stable system, second nixpkgs for apps) rather than a pin per app.
+  **Widened 2026-10-23:** terminal apps too, on every host. The policy now
+  lives in `docs/NIXPKGS-APPS.md`; see also the herdr entry below.
   *What moved:* ferdium 7.2.3 (unchanged); bambu-studio 02.05.00.67 →
   02.08.00.50, `withNvidiaGLWorkaround` kept (verified: the installed
   derivation is the override's, not plain); orca-slicer 2.3.2 → 2.4.2 —
@@ -1452,7 +1464,7 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   newer glibc), but it is the first suspect if one of these apps stops
   rendering. The remaining Electron apps (discord, slack, signal-desktop,
   obsidian, …) stay on the shared nixpkgs; moving one is a one-word change.
-  **Superseded 2026-10-17:** discord, slack and signal-desktop moved to
+  **Superseded 2026-10-16:** discord, slack and signal-desktop moved to
   `nixpkgs-apps` with the browsers and zoom-us — see "Exposed apps on the
   fast lane" below.
   Validated by eval; real switch: MANUAL-STEPS §27.
@@ -1464,8 +1476,8 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
     regression above). Setting just that variable fixed it — Wizard and 3D
     viewport both confirmed. Applied as a `symlinkJoin` + `wrapProgram` wrapper
     in `home.nix` rather than `overrideAttrs`, so the cached build is reused
-    instead of compiling Orca locally. (#166's CA append will force a local
-    build anyway; fold the variable into that `overrideAttrs` then if simpler.)
+    instead of compiling Orca locally. (The same wrapper now also carries
+    #166's CA; see "Bambuddy's CA via a bwrap bind-mount" below.)
   - **OrcaSlicer 2.4.2 aborts at startup once Bambu's stock network plugin is
     installed** (`free(): invalid size`, on Wayland and X11). First diagnosed
     as 2.3's data dir — wrong: a fresh data dir launched once, Orca downloaded
@@ -1512,7 +1524,7 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   reach Bambu), and `obn.conf` is left to the plugin, which writes it on first
   launch.
   Note that OBN verifies printer TLS against the slicer's own
-  `cert/printer.cer`, so the Bambuddy CA append (#166) still applies.
+  `cert/printer.cer`, so the Bambuddy CA (#166) still has to land there.
   Validated here: the package builds, and upstream's `probe_plugin` loads it
   (version `02.03.00.99`, all 108 + 21 ABI symbols present). Not yet run
   inside Orca: MANUAL-STEPS §29.
@@ -1587,9 +1599,11 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   *Packaging:* not in nixpkgs. The `hushmic-nix` input is the upstream
   author's own flake. It builds from source, which NixOS needs because the
   prebuilt binaries won't run there. Its nixpkgs follows `nixpkgs-apps`,
-  since it is a desktop app and its own CI builds against unstable. The flake
-  has a bot that bumps it daily; `flake.lock` pins the commit, so a bump only
-  lands through `nix flake update hushmic-nix`. Upstream's `package.nix` still
+  since it is a desktop app and its own CI builds against unstable. (This
+  makes it the lane's one exception: a system package and user service, not
+  Home Manager. See `docs/NIXPKGS-APPS.md`, Wiring.) The flake has a bot
+  that bumps it daily; `flake.lock` pins the commit, so a bump only lands
+  through `nix flake update hushmic-nix`. Upstream's `package.nix` still
   takes the `xorg` set, which unstable now deprecates. The module overrides
   that argument with the renamed attributes (`libx11`, …) to silence the eval
   warnings. The output path is unchanged. Drop the override once upstream
@@ -1616,20 +1630,24 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
 - **Exposed apps on the fast lane, 2026-10-16** — browsers and web-facing
   Electron apps carry the most attack surface on this host, so they join
   `pkgsApps`: vivaldi, google-chrome, discord, slack, signal-desktop and
-  zoom-us. Five are prebuilt upstream binaries; signal-desktop builds from
-  source, but Hydra caches it, so none of the six builds locally. Firefox
-  stays on `pkgs`, because stable backports its security releases.
+  zoom-us. None needs a real compile: the five unfree ones repackage
+  upstream binaries locally (unpack and patchelf), and signal-desktop builds
+  from source but comes from Hydra's cache. Firefox stays on `pkgs`, because
+  stable backports its security releases.
   *Speed comes from cadence, not channel.* An app is only as fresh as
   `flake.lock`, which was bumped by hand. `.github/workflows/update-apps.yml`
   now bumps `nixpkgs-apps`, `zen-browser`, `opera-flake` and
   `claude-desktop-debian` twice a week and opens a PR. Merging and switching
   stay manual. `nixpkgs`, the kernel and service inputs stay out of it.
   *Cost of each bump:* `nixpkgs-apps` also carries things pegasus builds
-  itself. OrcaSlicer recompiles locally whenever a bump moves it, because
-  the Bambuddy CA append (#166) is an `overrideAttrs`. open-bamboo-networking
-  and HushMic build against it too. Budget that time at switch. A newer
+  itself. OrcaSlicer no longer does: the Bambuddy CA (#166) is a bwrap
+  wrapper over the cached build (entry below). Bambu Studio is
+  unfree and overridden, so it compiles locally. open-bamboo-networking
+  and HushMic build against the same input. Budget that time at switch. A newer
   Signal, Slack or Discord can also upgrade its profile on first run, so
   rolling back past a bump may leave the app unable to open it.
+  Since herdr (entry below), each bump also changes every host's Home
+  Manager profile, so the bump PR is scoped `[all]`.
   *Why not nixpkgs master:* it has no Hydra cache and no channel testing. It
   would be days faster at best, at the cost of local builds and untested
   revisions. For Electron apps the vendor picks the bundled Chromium anyway,
@@ -1654,3 +1672,340 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
     added when the first trial happens). Trial only: no updates, no sandbox,
     usually unsigned. An app that stays gets a Nix package, or
     `appimageTools` wrapping the same file.
+- **DankMaterialShell → Dux Shell 2.0, 2026-10-21 (same project, renamed).**
+  Upstream rebranded to Dux Labs and moved to `duxlabs-dev/dux-shell`; the
+  flake input follows it. Nothing Nix-facing was renamed: the flake still
+  exports `nixosModules.dank-material-shell`, the option is still
+  `programs.dank-material-shell`, and the binary is still `dms`.
+  *Config dir:* `~/.config/DankMaterialShell` becomes `~/.config/dms` (and
+  likewise under state, cache and data). Dux does the move itself on first
+  launch (`core/internal/utils/dirs.go`, `MigrateLegacyDirs`): a rename plus
+  a symlink at the old path. If *both* dirs already exist, it merges what
+  doesn't collide into `dms/`. On a file that differs, the `dms/` copy wins,
+  the legacy copy is left behind, and the old path never becomes a symlink
+  (only a journal warning says so). So `seedDmsSettings` and `dms-settings.sh` pick `dms/` unless only
+  the legacy dir exists yet. Seeding `dms/` on the first switch, before Dux
+  has run, would create exactly that conflicting pair.
+  *Why not nixpkgs' `dms-shell`:* still 1.6.3 on nixpkgs master, and its
+  module is a different one (`programs.dms-shell`, whose own option set is
+  changing in 26.11 — see issue #213).
+  *Aqueous:* Dux 2.0 supports the Aqueous compositor in full. Trialling it
+  on this host waits for 26.11 (it needs wayland-protocols ≥ 1.49), tracked
+  in issue #213.
+- **Dux Files as the default file manager, 2026-10-22.** The Dux suite's
+  own file manager (`duxlabs-dev/dux-files`, `dfiles`), from its flake's
+  `nixosModules.dux-files` — the same pattern as Dux Shell. It builds with
+  `go_1_27`, which 26.05 already has. It handles `inode/directory` and
+  "show in folder" (`org.freedesktop.FileManager1`), and runs as a
+  session-long user service (`dfiles.service`) so windows open instantly.
+  Nemo, Nautilus and Thunar stay installed.
+  *FileManager1 is pinned per user, not left to the bus.* Nautilus and Dux
+  Files both ship an activation file for that name. dbus-broker keeps the
+  first one it reads, and the per-user profile (which holds Nautilus) is
+  read before the system service dirs. `$XDG_DATA_HOME/dbus-1/services` is
+  read before both (`standard_session_servicedirs`, which NixOS's
+  session.conf keeps), so home.nix places Dux Files' file there. A running
+  Nautilus that already owns the name still beats activation (dfiles queues
+  behind it); the session-start `dfiles.service` normally gets there first.
+  *Archives stay with Ark.* The Dux Files desktop entry also claims zip/tar/
+  7z/rar and friends, sorts ahead of Ark in `mimeinfo.cache`, and extracts
+  on open by default. home.nix pins those types to Ark.
+  *PATH:* upstream's module sets `path = [ quickshell ]`, which writes a PATH
+  that replaces the session's. The daemon launches every "open with" from
+  bare desktop-entry Execs, so dux-files.nix forces `path = [ ]`, as Dux
+  Shell's own module does for `dms.service`.
+  *Every session, not just niri.* The mime default, the FileManager1
+  override and `dfiles.service` (wanted by `graphical-session.target`) are
+  per-user, so Plasma and COSMIC get Dux Files for folders too, ahead of
+  Dolphin and cosmic-files. Accepted, since both sessions are slated for
+  removal (entry above).
+  *Open/save dialogs stay with Nautilus.* Dux Files' FileChooser portal is
+  installed with the package but not preferred: niri's `portals.conf`
+  picks gnome/gtk. Preferring it (`programs.dux-files.portal`) changes every
+  app's dialog at once, so it waits until the file manager has proven out.
+
+- **`pkgsApps` fleet-wide, for herdr, 2026-10-23** (policy now in
+  `docs/NIXPKGS-APPS.md`). herdr (terminal agent multiplexer) is not in
+  26.05 at all, only unstable (0.9.5), and belongs on every host — so
+  `pkgsApps` is now handed to every host's Home Manager (`appsForHm` in
+  `flake.nix`), not just pegasus's, and `modules/home/common.nix` installs
+  `pkgsApps.herdr`. The policy above is unchanged apart from scope:
+  apps only, never modules or services; a terminal app counts as an app.
+  The one exception is HushMic (entry above), whose lane-built package is
+  a system package run as a user service defined here.
+  *Cost:* every host now evaluates a second nixpkgs, and herdr's closure pulls
+  unstable's glibc and friends (~87 MiB on aarch64, more than the binary
+  itself) — paid even on the Pis. Cached on cache.nixos.org for
+  x86_64-linux, aarch64-linux and aarch64-darwin, so nothing builds locally.
+  The scheduled bump PR (`update-apps.yml`) is now `[all]` and says to switch
+  the whole fleet. Every `home.nix` importing `common.nix` needs `appsForHm`.
+  Once a release ships herdr, move it to plain `pkgs.herdr`.
+
+- **Dux checkpoints moved to the private `dux-state` repo, 2026-10-25** —
+  supersedes where the checkpoints live in the `dms-settings.sh` entries
+  above: `hosts/pegasus/dms-*.json` are gone from this public repo.
+  `scripts/dms-settings.sh` now writes
+  `~/dux-state/hosts/<host>/{settings,plugin-settings,session}.json`, a
+  clone of private `zjones-xyz/dux-state` (`DMS_CHECKPOINT_REPO`
+  overrides). `seedDmsSettings` reads from the same place.
+  *Why:* these files are whatever Dux's GUI chooses to write, and they
+  carry more than config. The near-miss that settled it was a
+  `session.json` snapshot carrying `builtInPluginState`, the Notepad's
+  full text, which was caught before commit. Location had already needed
+  rounding. Reviewing every snapshot for leaks is a control that fails the
+  one time it's skipped. A private repo means a miss stays under the
+  owner's control.
+  *No flake input.* Nothing in Nix reads the checkpoints. The script and
+  the activation seed both read them at runtime from `$HOME`, so the
+  private repo never enters evaluation, CI or other hosts.
+  *Scrubbing kept as defence in depth:* snapshot rounds latitude/longitude
+  and `weatherCoordinates` to one decimal (since #214; the earlier
+  surface-only approach is gone). It now also drops `builtInPluginState`,
+  and restore keeps the live copy of that key.
+  *Amends "session.json checkpointed too, wholesale rather than filtered"*
+  (2026-09-09): that entry rejected filtering because a faithful copy can't
+  drift. Dropping `builtInPluginState` is a filter. The cost is that Dux
+  merges that key into its built-in plugins' settings, so if a built-in
+  plugin ever keeps settings there, a rebuilt host won't get them back.
+  Today it holds only the Notepad's content.
+  *Public history is not clean.* Older commits of the three files remain
+  in this repo's history. Three from 2026-09-08 (`843d171`, `adf48eb`,
+  `854c3af`) predate rounding and carry a full-precision
+  latitude/longitude. Whether to rewrite history is an open call for the
+  owner. The Notepad text was never committed.
+  *Cost:* a rebuilt pegasus needs `~/dux-state` cloned before Dux first
+  starts, then the seed re-run, since Home Manager activates at boot before
+  any login (MANUAL-STEPS.md §#226). Without it, Dux starts on its
+  defaults, and nothing fails.
+
+- **Monitor speakers as one L/R sink, 2026-10-25** —
+  `hosts/pegasus/monitor-speakers.nix`. The left and right Dells
+  (S2722QC, S2721QS) both have speakers. "Monitor Speakers (L/R)" is a
+  PipeWire combine-stream sink that sends the left channel to both left-Dell
+  speakers and the right channel to both right-Dell speakers.
+  *Every monitor as its own sink.* The 4070's HDA controller offers each
+  HDMI/DP output as a separate, mutually exclusive profile, so only one
+  monitor could play at a time. A custom ACP profile set
+  (`/etc/alsa-card-profile/…/pegasus-hdmi-all.conf`) `.include`s the stock
+  `default.conf` and adds `output:hdmi-all`, which opens all four HDMI PCMs at
+  priority 10000. WirePlumber's find-best-profile then picks it on its own,
+  but only while no profile is stored for the card. A profile picked by hand
+  (Plasma's sound settings, pavucontrol) is saved in
+  `~/.local/state/wireplumber/default-profile`. WirePlumber's
+  find-stored-profile restores it before priority is ever considered, and
+  the combine sinks go silent. Recovery: MANUAL-STEPS §#225 step 3.
+  *One clock.* The four outputs share one controller clock, so the
+  channels can't drift apart.
+  *Matched by monitor name, not node.name.* The driver hands out PCM slots
+  to monitors dynamically. Right now the HDMI-attached QC is on `hdmi:0` and
+  the QS is on `hdmi:1`, which isn't connector order. Slots can move after
+  replugs or reboots, so the combine rules match `node.nick`, which comes
+  from the monitor's ELD when the sink is created.
+  *Degrading.* ACP marks a multi-port profile unavailable only when *all*
+  its ports are, so one Dell going dark leaves the profile and both sinks in
+  place. The other Dell keeps playing, and the dark one resumes when it
+  returns. If every monitor drops, WirePlumber falls back to another profile
+  and the combine streams go with the sinks. They come back when the
+  monitors do. The combine sink itself always exists, so a default set to it
+  never jumps elsewhere. niri's power-off-monitors (DPMS) doesn't drop ELD
+  on any of the three panels; tested live 2026-10-25.
+  *Hotplug churn:* every monitor power cycle now adds and removes more
+  audio nodes. The Quickshell crash recorded under "Dual-head bring-up,
+  2026-08-18" was triggered by exactly this kind of churn, so if Dux drops
+  out while a monitor is cycling, that is the likely cause. Recovery is the
+  same: `systemctl --user restart dms.service`.
+  *Keyed to the PCI address:* both the profile rule
+  (`alsa_card.pci-0000_2b_00.1`) and Dux's hidden list (`alsa_output.pci-
+  0000_2b_00.1.*`) name the 4070's audio function by PCI address. If the
+  card moves slots or the BIOS renumbers the bus, both stop matching with
+  no error: there's one HDMI sink again, and all four outputs show up in
+  Dux. Update both to the new address.
+  *Known gap:* `node.nick` is fixed when the sink is created. A Dell that was
+  off or disconnected when PipeWire started, or that came back on a
+  different slot, isn't matched until the sinks are recreated
+  (`systemctl --user restart wireplumber`). A WirePlumber hook re-matching on
+  route changes would close it if this happens in practice.
+  *Alt rejected:* `pro-audio`. It also exposes every PCM, but drops the ELD
+  names and jack detection the matching depends on.
+  *Centre on trial (2026-10-25).* The LG between them (32UN880-B, 2 × 5 W)
+  leaves a hole in the middle, so two variants sit beside the plain L/R sink
+  to compare by ear: **L/R + centre fill**, where the LG plays the ordinary
+  stereo mix, and **3.0 L/C/R**, where the LG plays FC only. Both stay for
+  now (owner's call, 2026-10-25). For stereo sources the 3.0 sink needs an FC to be
+  synthesised. audioconvert's built-in defaults are `upmix = none` and
+  `fc-cutoff = 0`; client.conf's `#channelmix.upmix = true` is a
+  commented-out example, not a live setting. So the module sets upmix
+  (`psd`, FC lowpassed at 12 kHz) in `stream.properties` for native and
+  Pulse clients. Upmixing happens in each app's stream, which is why the
+  setting can't be scoped to one sink. It only acts when a sink has channels
+  the source lacks: here that's the 3.0 sink, or an HDMI surround profile if
+  one is ever picked. Drop it if the 3.0 variant is ever removed.
+  *Raw HDMI sinks hidden in Dux.* The four per-monitor sinks must exist for
+  the combine streams, so they are hidden with Dux's own
+  `hiddenOutputDeviceNames`, not removed in PipeWire. Set this through Dux
+  Settings → Audio. Editing `session.json` by hand doesn't work: this build
+  doesn't reload the file on change, and its next save puts the old list
+  back. Fresh seeds get the list from the Dux checkpoints, which now live
+  in the private `dux-state` repo (#226).
+  Hiding is by `node.name`, so it covers all four slots. Their volumes stay
+  reachable through Dux Settings → Audio → Hidden, or through `wpctl`.
+- **Lane exceptions from #242, 2026-11-08** — two departures from
+  `docs/NIXPKGS-APPS.md`'s "one input, not a pin per app", both taken to
+  get pegasus switching after the #233 bump. Removal is tracked in #252,
+  because neither goes away on its own.
+  *codex override.* nixos-unstable `f4a03c0` added a `cargoUseSystemLibs`
+  hook to `cargo-setup-hook.sh`. It exports `AWS_LC_SYS_USE_SYSTEM`,
+  `RUSTONIG_SYSTEM_LIBONIG`, `LIBSQLITE3_SYS_USE_PKG_CONFIG` and
+  `ZSTD_SYS_USE_PKG_CONFIG`, but codex 0.167.0's package didn't provide those
+  libraries, so `aws-lc-sys`'s build script panicked. NixOS/nixpkgs#584667
+  adds them to `buildInputs`; `home.nix` does the same with `overrideAttrs`
+  until the lane carries it. Side effect: codex is never cached while the
+  override stands, so every bump compiles it locally (a large Rust build).
+  Dropped in #256 (2026-11-12): the lane's codex 0.167.1 carries the fix and
+  is cached again.
+  *hermes-agent pin.* Hermes's `nix/pm-packages.nix` patches patchelf with
+  NixOS/patchelf@59acc3d, written for 0.19.2. Between `1d06008` and `f4a03c0`
+  unstable reverted patchelf to 0.15.2, where the patch fails, taking hermes's
+  pinned node and ffmpeg down with it. Hermes's own `main` carries the same
+  patch, so an older hermes rev doesn't help. Hermes therefore follows
+  `nixpkgs-hermes`, pinned at `1d06008`, the last lane rev on 0.19.2. Cost:
+  a second unstable nixpkgs in the closure, for hermes only, and the
+  scheduled bump can't move it (the rev is in the URL).
+  *Alt rejected:* pinning the whole lane back to `1d06008` and overriding
+  opencode's `node_modules` hash there. That would have frozen every lane
+  app to fix two, against the policy's "an app that has to hold back gets
+  its own pin".
+- **Background prebuild with hard limits, 2026-11-09 (#244)** — a second
+  build path beside `nrs`: `modules/nixos/prebuild.nix` builds the bump PR
+  and `main` hourly, so a broken lane bump shows before merging and the
+  switch finds its packages built. Details in `docs/PREBUILD.md`.
+  *Why the opposite choices to the nix-daemon entry above:* that entry keeps
+  `nrs` builds soft-limited (`MemoryHigh` only, `batch`) because a kill fails
+  a switch partway. Nobody waits on a prebuild and a kill costs one retry, so
+  it runs with `NIX_REMOTE=local` (root builds in its own cgroup, not the
+  daemon's), hard caps (`MemoryMax = 16G`, `MemorySwapMax = 2G`), and that
+  entry's reserve CPU option, a root-level `prebuild.slice` with
+  `CPUWeight = idle`. oomd stays off it for the same reason it stays off the
+  daemon: `MemoryHigh`'s throttling reads as pressure. (`MemoryHigh` was
+  dropped three days later; see the next entry.)
+  *What a kill costs:* `OOMPolicy = continue` keeps the script alive to
+  report it, and the commit is retried at 1 job × 2 cores before **out of
+  memory** is reported. A package that never fits is left to `nrs`.
+  *Switches:* `restartIfChanged = false`, as nixpkgs does for nix-gc. A
+  switch neither restarts a running prebuild nor waits for it to finish.
+- **Prebuild: no `MemoryHigh`; a memory stall counts as an OOM, 2026-11-12
+  (#260)** — the #244 prebuild had `MemoryHigh = 12G` under
+  `MemoryMax = 16G`, and its 1 × 2 retry fired only on an OOM kill.
+  *What happened:* a codex build (an uncached `overrideAttrs`, removed in
+  #252) ran `cargo -j 4`, four rustc processes of 1.3–4.6 GB each. The
+  cgroup sat at 12.0G of 12G for about 8 hours: `memory.events` showed
+  ~128M `high` events and 0 `max`/`oom`, `memory.pressure` "full" held
+  ~9.5%, and it swapped to zram. It never reached `MemoryMax`, so it never
+  retried or notified. `MemoryHigh` throttles, it never kills, so a build
+  big enough to need the retry parks at the throttle instead.
+  *Fix, two parts:* `MemoryHigh` is gone, so a build that outgrows the cap
+  reaches `MemoryMax` and the kernel kills it. That alone doesn't cover
+  thrashing *at* `MemoryMax`: with `MemorySwapMax` full, reclaim can keep
+  evicting and refaulting file pages, which counts as progress, so the
+  OOM killer may never fire. So the script also watches the cgroup's PSI:
+  "full" memory stall at 5% or more of a 30-minute window gets `nix` a
+  SIGTERM and is judged like an OOM kill (retry at 1 × 2, then **out of
+  memory**). 5% is about half what the stalled codex build showed; a
+  healthy build is near 0.
+  *Why PSI, not the alternatives:* `memory.events` `high` only counts while
+  `MemoryHigh` exists. A wall-clock budget can't tell a stall from a build
+  that is only CPU-starved, which `CPUWeight = idle` makes normal while
+  a game runs; PSI memory stall ignores CPU waits. Capping cargo's `-j`
+  separately isn't needed: `--cores` already sets it, and the 1 × 2 retry
+  is that cap. Raising `MemoryHigh` to just under `MemoryMax` would leave
+  the same parking zone, only smaller. oomd on the unit would kill the
+  script too, so nothing would retry or notify.
+  *Desktop:* 16G of a 64 GB host is still the hard bound, as before.
+  `MemoryHigh` was never what protected the session; it only slowed the
+  build.
+
+- **Bambuddy's CA via a bwrap bind-mount, not an `overrideAttrs`,
+  2026-12-02.** Orca's network plugin (OBN) trusts printers only via
+  `printer.cer` in Orca's resources dir, and `SLIC3R_FHS` compiles that dir
+  into the binary as `<orca>/share/OrcaSlicer`. No env var, `SSL_CERT_FILE` or
+  system CA store reaches it, and a `symlinkJoin` copy is never read. So the
+  old `withBambuddyCa` patched the file inside the package, which changed
+  Orca's hash and recompiled it locally on every `nixpkgs-apps` bump.
+  `home.nix` now wraps the cached `pkgsApps.orca-slicer`: `bin/orca-slicer`
+  runs `bwrap --dev-bind / / --ro-bind <patched printer.cer> <orca>/…/printer.cer`.
+  Only the cert and the wrapper build (seconds). Inside the namespace
+  `printer.cer` has 6 certs, the last being Bambuddy's CA (checked by hand,
+  MANUAL-STEPS §#166 step 3; the build only concatenates the files).
+  *Build-time guard (added after #286):* the cert's build fails unless a file
+  in Orca's `bin/` names `<orca>/share/OrcaSlicer`. A missing `printer.cer`
+  already fails it (`cat`), and bwrap refuses to start if the mount target
+  is gone. The one silent case is a future Orca that stops reading from the
+  FHS path (e.g. built without `SLIC3R_FHS`). bwrap would then cover a file
+  nothing reads, and the CA would be gone with no error until `code=-1`.
+  Checked in a cloud session: it passes on 2.4.2. Against a stand-in package
+  whose binary lacks the path, it fails with "binary no longer names …".
+  *Cost:* Orca and everything it spawns (xdg-open, file dialogs, browsers it
+  launches) run in a private mount namespace that is otherwise a full view of
+  `/`. Unprivileged user namespaces must stay enabled on pegasus.
+  *Runner-up:* patch OBN's `bambu_ca_bundle_path()` to honour an env var and
+  set it in the wrapper. That is upstreamable and needs no namespace, but it
+  carries a source patch on OBN. *Revisit if* upstream OBN or Orca gains a
+  configurable CA path, or the namespace breaks something Orca spawns.
+  GUI check: MANUAL-STEPS §#166 steps 3–5. serenity is unaffected
+  (`modules/darwin/slicer-certs.nix` patches the cask in place).
+- **OrcaSlicer 2.5.3 (#278); its network plugin linked under the series
+  name, 2026-12-05.** On 2.4.2 the print dialog opened once and never again
+  after being closed. This was wxWidgets #27215: a reused modal dialog stops
+  appearing after its first use, and Orca reuses its print dialog. Forcing
+  X11 and running without bwrap made no difference. nixpkgs' 2.5.3 patches
+  its wxWidgets for this, and with #278 it reopens every time. nixos-26.11
+  ships 2.4.2 unpatched, so Orca stays on the lane past the 26.11 move.
+  2.5 stores the plugin as its `AA.BB.CC` series (`02.03.00`) and at startup
+  renames a build-named file (`…_02.03.00.99.so`) to the series name. Left
+  alone, that and the activation script would undo each other on every
+  switch and launch. So `home.nix` links OBN's `02.03.00.99` build as
+  `libbambu_networking_02.03.00.so` and sets `network_plugin_version` to
+  `02.03.00`. The library still reports `02.03.00.99`, and Orca compares only
+  the series. 2.5.3 still whitelists `02.03.00` (its `V0203` ABI). OBN stays
+  at 2.2.0, which builds against #278's lane. Upstream has 2.4.1 for later.
+  *Revisit:* 2.5 has a per-printer "HTTPS CA File" that writes its own
+  `printer.cer` with extra CAs. It might replace the bwrap wrapper (entry
+  above), but it's untested here.
+- **Discord overrides from #290, 2026-12-04.** `home.nix` carries two
+  overrides on the lane's `discord`, and they last for different lengths of
+  time.
+  *`build_info.json` backport.* From 1.0.171 Discord loads its bundled
+  modules only when `resources/build_info.json` sets `disableUpdater` and
+  `localModulesRoot`, and the lane's package doesn't write them yet. Without
+  them Discord stops at launch with "Cannot find module
+  'discord_desktop_core'". The override adds them with `jq`. This is only the
+  `build_info.json` half of NixOS/nixpkgs#596428. Upstream also drops the
+  wrapper's module staging and updater patching, which are now dead code but
+  harmless, so they aren't copied. Removal is tracked in #291, because the
+  scheduled bump won't remove it.
+  *`libnvcuvid` shim.* This replaces the §21 `/dev/null` mask and stays
+  after #291. Discord 1.0.171 asks niri for DMA-BUF frames only when it finds
+  an H.264 encoder. The full mask also took NVENC, so every share failed at
+  once. The shim refuses NVDEC decoder creation and passes everything else
+  through to the real library. Inside Discord's sandbox, NVENC then works and
+  decoding runs on the CPU (MANUAL-STEPS.md §21).
+  *Runner-up:* Vesktop (§21 step 2). It's held back because the shim works
+  with stock Discord, and Vesktop is a modified client.
+  *Revisit if* a driver update fixes the NVDEC crash, or the driver starts
+  creating decoders through an entry point other than `cuvidCreateDecoder`.
+
+- **Limo as the mod manager, 2026-11-21 (#266)** — for Skyrim SE, Starfield and
+  Cyberpunk 2077. *alt:* Vortex, which is Windows-only. Nexus has said a
+  Linux build will target SteamOS and Steam hardware only, and it has not
+  shipped. *alt:* the Nexus Mods App, which is packaged in nixpkgs (0.21.1)
+  but Nexus stopped developing it in January 2026 to focus on Vortex.
+  *alt:* Mod Organizer 2 under Proton via a community installer, which most
+  Bethesda modding guides assume. It lives outside Nix and is fiddlier.
+  Keep it as the fallback if Limo falls short on Starfield.
+  *Why Limo:* native Qt app with Nexus API downloads and LOOT load-order
+  sorting. Skyrim SE has built-in support; Starfield and Cyberpunk are set
+  up as generic games.
+  *From `pkgs`, not `pkgsApps`:* 26.05 and unstable both carry 1.2.2, and
+  upstream's last release was May 2025, so the app lane buys nothing
+  (`docs/NIXPKGS-APPS.md`). Move it there only if a newer release lands on
+  unstable first.
