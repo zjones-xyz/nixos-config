@@ -14,7 +14,7 @@
 let
   # Pinned for the same reason as the socket proxy in traefik-galactica.nix:
   # with pull="missing", :latest resolves once and then never updates.
-  image = "ghcr.io/gethomepage/homepage:v2.2.0";
+  image = "ghcr.io/gethomepage/homepage:v2.8.0";
 
   # Per-file read-only mounts, so /app/config itself stays writable for the
   # logs/ directory Homepage creates at startup. Each instance gets the shared

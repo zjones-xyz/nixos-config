@@ -32,4 +32,6 @@ in
   paperless = flatOnGalactica;
   syncthing = flatOnGalactica;
   memos = flatOnGalactica;
+  # ARM (arm.nix), named for what it does.
+  autoripper = flatOnGalactica;
 }
