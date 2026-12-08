@@ -26,7 +26,7 @@
 # change here too. Everything each module actually *contains*
 # (hosts/<host>/configuration.nix, home.nix, hardware-configuration.nix) is
 # still owned by exactly one file, same as before.
-{ self, nixpkgs, home-manager, sops-nix, nixos-hardware, dank-material-shell, plasma-manager, niri-flake, claude-desktop-debian, nixpkgs-apps, zen-browser, opera-flake, nixflix, dr460nized-src, window-title-applet-src, withBambuddyCa }:
+{ self, nixpkgs, home-manager, sops-nix, nixos-hardware, dank-material-shell, plasma-manager, niri-flake, claude-desktop-debian, nixpkgs-apps, zen-browser, opera-flake, nixflix, dr460nized-src, window-title-applet-src }:
 
 {
   meta = {
@@ -129,7 +129,6 @@
               hash = "sha256-EAmqAX4XKllVk1bN8sNBRcetUhIA0huoIu4jVNMlb0k=";
             };
           });
-          inherit withBambuddyCa;
         };
         home-manager.backupFileExtension = "pre-declarative-niri-config";
       }
