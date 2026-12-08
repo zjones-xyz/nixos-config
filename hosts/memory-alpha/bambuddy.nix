@@ -15,7 +15,7 @@
 # All four must stay out of the router's DHCP pool.
 
 let
-  image = "ghcr.io/maziggy/bambuddy:1.2.5.6";
+  image = "ghcr.io/maziggy/bambuddy:1.3.2";
   dataDir = "/home/z/bambuddy";
   libraryDir = "/mnt/bambuddy_library";
   controlIp = "192.168.8.98";

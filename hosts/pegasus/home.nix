@@ -4,6 +4,23 @@ let
   # Built against pkgsApps, the nixpkgs Orca comes from, so the plugin's
   # libstdc++/OpenSSL match the process that dlopens it.
   openBambooNetworking = pkgsApps.callPackage ../../pkgs/open-bamboo-networking.nix { };
+  # Orca 2.5 keys the plugin by its AA.BB.CC series (02.03.00), not the build.
+  orcaPluginSeries = lib.substring 0 8 openBambooNetworking.pluginVersion;
+  # Stands in for libnvcuvid in Discord's sandbox: refuses NVDEC decoders and
+  # passes everything else (NVENC's private calls) to the real library, which
+  # the sandbox binds over lib/real/. 801 = CUDA_ERROR_NOT_SUPPORTED.
+  nvcuvidNoDecode = pkgsApps.runCommandCC "libnvcuvid-nodecode" { } ''
+    mkdir -p $out/lib/real
+    : > empty.c
+    $CC -shared -Wl,-soname,libnvcuvid-real.so -o $out/lib/real/libnvcuvid-real.so empty.c
+    cat > shim.c <<'C'
+    int cuvidCreateDecoder(void *decoder, void *info) { return 801; }
+    int cuvidGetDecoderCaps(void *caps) { return 801; }
+    C
+    $CC -shared -fPIC -Wl,-soname,libnvcuvid.so.1 -Wl,--no-as-needed \
+      -L$out/lib/real -lnvcuvid-real -Wl,-rpath,$out/lib/real \
+      -o $out/lib/libnvcuvid.so.1 shim.c
+  '';
 in
 {
   imports = [
@@ -93,15 +110,29 @@ in
     # not worth the trust trade for a client that's also just a browser tab
     # away. Same call as Brain.fm below: web app via firefox/chrome.
 
-    # NVDEC (libnvcuvid) segfaults Discord's renderer mid-call, so it's masked
-    # inside Discord's sandbox only; video falls back to software (OpenH264),
-    # NVENC goes with it (MANUAL-STEPS.md §21). bwrap refuses to mount over a
-    # symlink, hence resolving the real driver file at launch.
+    # NVDEC segfaults Discord's renderer mid-call, so inside Discord's sandbox
+    # only, libnvcuvid is swapped for nvcuvidNoDecode: decode falls back to
+    # software, NVENC keeps working, and 1.0.171's screenshare needs NVENC
+    # (MANUAL-STEPS.md §21). bwrap won't mount over a symlink, hence readlink
+    # at launch.
     (pkgsApps.discord.override {
       buildFHSEnv = args: pkgsApps.buildFHSEnv (args // {
         extraBwrapArgs = [
-          ''--ro-bind /dev/null "$(${pkgs.coreutils}/bin/readlink -f /run/opengl-driver/lib/libnvcuvid.so.1)"''
+          ''--ro-bind "$(${pkgs.coreutils}/bin/readlink -f /run/opengl-driver/lib/libnvcuvid.so.1)" ${nvcuvidNoDecode}/lib/real/libnvcuvid-real.so''
+          ''--ro-bind ${nvcuvidNoDecode}/lib/libnvcuvid.so.1 "$(${pkgs.coreutils}/bin/readlink -f /run/opengl-driver/lib/libnvcuvid.so.1)"''
         ];
+      });
+      # The build_info.json half of nixpkgs#596428: from 1.0.171 Discord only
+      # finds its bundled modules through it. Drop once the lane carries it (#291).
+      unwrappedDiscord = pkgsApps.discord.unwrappedDiscord.overrideAttrs (old: {
+        nativeBuildInputs = old.nativeBuildInputs ++ [ pkgsApps.jq ];
+        postInstall = (old.postInstall or "") + ''
+          for app in $out/opt/*/; do
+            jq --arg root "''${app}modules" '. + { disableUpdater: true, localModulesRoot: $root }' \
+              "$app/resources/build_info.json" > build_info.json
+            install -m444 build_info.json "$app/resources/build_info.json"
+          done
+        '';
       });
     })
     pkgsApps.ferdium
@@ -195,6 +226,11 @@ in
     # Epic/GOG/Amazon Prime Gaming — same rationale as itch above: lutris has
     # no native store integration for these either.
     heroic
+
+    # Native mod manager (Nexus downloads, LOOT load order) for Skyrim SE,
+    # Starfield and Cyberpunk. Vortex is Windows-only and the Nexus Mods App
+    # was discontinued — DECISIONS.md "Limo as the mod manager".
+    limo
 
     # Parametric GUI CAD, pairs with openscad (script-only) in the 3D-printing
     # pipeline.
@@ -319,6 +355,9 @@ in
       orca = pkgsApps.orca-slicer;
       cer = "${orca}/share/OrcaSlicer/cert/printer.cer";
       patchedCer = pkgs.runCommand "orca-printer.cer" { } ''
+        # Else bwrap would cover a printer.cer Orca no longer reads.
+        grep -rqF "${orca}/share/OrcaSlicer" ${orca}/bin \
+          || { echo "orca-slicer: binary no longer names ${orca}/share/OrcaSlicer" >&2; exit 1; }
         cat ${cer} > $out
         [ -z "$(tail -c1 $out)" ] || echo >> $out
         cat ${../../certs/bambuddy-vp-ca.crt} >> $out
@@ -543,23 +582,25 @@ in
   # Bambu's stock network plugin aborts Orca 2.4.2 at startup (DECISIONS.md).
   # Orca dlopens plugins/libbambu_networking_<network_plugin_version>.so from
   # its data dir, so the open build is linked there and OrcaSlicer.conf is
-  # pointed at it. Orca owns that file, so only these keys are set, and only
-  # once it exists. Run book: MANUAL-STEPS.md §29.
-  xdg.configFile = lib.listToAttrs (map (so: {
-    name = "OrcaSlicer/plugins/${so}";
+  # pointed at it. Both use the series name: Orca renames anything else at
+  # startup. Orca owns the conf, so only these keys are set, and only once it
+  # exists. Run book: MANUAL-STEPS.md §29.
+  xdg.configFile = lib.mapAttrs' (link: so: {
+    name = "OrcaSlicer/plugins/${link}";
     value.source = "${openBambooNetworking}/plugins/${so}";
-  }) [
-    "libbambu_networking_${openBambooNetworking.pluginVersion}.so"
-    "libBambuSource.so"
-    "liblive555.so"
-  ]);
+  }) {
+    "libbambu_networking_${orcaPluginSeries}.so" =
+      "libbambu_networking_${openBambooNetworking.pluginVersion}.so";
+    "libBambuSource.so" = "libBambuSource.so";
+    "liblive555.so" = "liblive555.so";
+  };
 
   home.activation.orcaNetworkPlugin = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     conf="${config.xdg.configHome}/OrcaSlicer/OrcaSlicer.conf"
     if [ -f "$conf" ]; then
       tmp=$(mktemp)
       # network_plugin_skipped_versions is a ';'-joined string, not an array.
-      ${pkgs.jq}/bin/jq --arg v "${openBambooNetworking.pluginVersion}" '
+      ${pkgs.jq}/bin/jq --arg v "${orcaPluginSeries}" '
         .app.installed_networking = "true"
         | .app.network_plugin_version = $v
         | .app.network_plugin_remind_later = "true"

@@ -1945,6 +1945,14 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   Only the cert and the wrapper build (seconds). Inside the namespace
   `printer.cer` has 6 certs, the last being Bambuddy's CA (checked by hand,
   MANUAL-STEPS §#166 step 3; the build only concatenates the files).
+  *Build-time guard (added after #286):* the cert's build fails unless a file
+  in Orca's `bin/` names `<orca>/share/OrcaSlicer`. A missing `printer.cer`
+  already fails it (`cat`), and bwrap refuses to start if the mount target
+  is gone. The one silent case is a future Orca that stops reading from the
+  FHS path (e.g. built without `SLIC3R_FHS`). bwrap would then cover a file
+  nothing reads, and the CA would be gone with no error until `code=-1`.
+  Checked in a cloud session: it passes on 2.4.2. Against a stand-in package
+  whose binary lacks the path, it fails with "binary no longer names …".
   *Cost:* Orca and everything it spawns (xdg-open, file dialogs, browsers it
   launches) run in a private mount namespace that is otherwise a full view of
   `/`. Unprivileged user namespaces must stay enabled on pegasus.
@@ -1954,3 +1962,59 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   configurable CA path, or the namespace breaks something Orca spawns.
   GUI check: MANUAL-STEPS §#166 steps 3–5. serenity is unaffected
   (`modules/darwin/slicer-certs.nix` patches the cask in place).
+- **OrcaSlicer 2.5.3 (#278); its network plugin linked under the series
+  name, 2026-12-05.** On 2.4.2 the print dialog opened once and never again
+  after being closed. This was wxWidgets #27215: a reused modal dialog stops
+  appearing after its first use, and Orca reuses its print dialog. Forcing
+  X11 and running without bwrap made no difference. nixpkgs' 2.5.3 patches
+  its wxWidgets for this, and with #278 it reopens every time. nixos-26.11
+  ships 2.4.2 unpatched, so Orca stays on the lane past the 26.11 move.
+  2.5 stores the plugin as its `AA.BB.CC` series (`02.03.00`) and at startup
+  renames a build-named file (`…_02.03.00.99.so`) to the series name. Left
+  alone, that and the activation script would undo each other on every
+  switch and launch. So `home.nix` links OBN's `02.03.00.99` build as
+  `libbambu_networking_02.03.00.so` and sets `network_plugin_version` to
+  `02.03.00`. The library still reports `02.03.00.99`, and Orca compares only
+  the series. 2.5.3 still whitelists `02.03.00` (its `V0203` ABI). OBN stays
+  at 2.2.0, which builds against #278's lane. Upstream has 2.4.1 for later.
+  *Revisit:* 2.5 has a per-printer "HTTPS CA File" that writes its own
+  `printer.cer` with extra CAs. It might replace the bwrap wrapper (entry
+  above), but it's untested here.
+- **Discord overrides from #290, 2026-12-04.** `home.nix` carries two
+  overrides on the lane's `discord`, and they last for different lengths of
+  time.
+  *`build_info.json` backport.* From 1.0.171 Discord loads its bundled
+  modules only when `resources/build_info.json` sets `disableUpdater` and
+  `localModulesRoot`, and the lane's package doesn't write them yet. Without
+  them Discord stops at launch with "Cannot find module
+  'discord_desktop_core'". The override adds them with `jq`. This is only the
+  `build_info.json` half of NixOS/nixpkgs#596428. Upstream also drops the
+  wrapper's module staging and updater patching, which are now dead code but
+  harmless, so they aren't copied. Removal is tracked in #291, because the
+  scheduled bump won't remove it.
+  *`libnvcuvid` shim.* This replaces the §21 `/dev/null` mask and stays
+  after #291. Discord 1.0.171 asks niri for DMA-BUF frames only when it finds
+  an H.264 encoder. The full mask also took NVENC, so every share failed at
+  once. The shim refuses NVDEC decoder creation and passes everything else
+  through to the real library. Inside Discord's sandbox, NVENC then works and
+  decoding runs on the CPU (MANUAL-STEPS.md §21).
+  *Runner-up:* Vesktop (§21 step 2). It's held back because the shim works
+  with stock Discord, and Vesktop is a modified client.
+  *Revisit if* a driver update fixes the NVDEC crash, or the driver starts
+  creating decoders through an entry point other than `cuvidCreateDecoder`.
+
+- **Limo as the mod manager, 2026-11-21 (#266)** — for Skyrim SE, Starfield and
+  Cyberpunk 2077. *alt:* Vortex, which is Windows-only. Nexus has said a
+  Linux build will target SteamOS and Steam hardware only, and it has not
+  shipped. *alt:* the Nexus Mods App, which is packaged in nixpkgs (0.21.1)
+  but Nexus stopped developing it in January 2026 to focus on Vortex.
+  *alt:* Mod Organizer 2 under Proton via a community installer, which most
+  Bethesda modding guides assume. It lives outside Nix and is fiddlier.
+  Keep it as the fallback if Limo falls short on Starfield.
+  *Why Limo:* native Qt app with Nexus API downloads and LOOT load-order
+  sorting. Skyrim SE has built-in support; Starfield and Cyberpunk are set
+  up as generic games.
+  *From `pkgs`, not `pkgsApps`:* 26.05 and unstable both carry 1.2.2, and
+  upstream's last release was May 2025, so the app lane buys nothing
+  (`docs/NIXPKGS-APPS.md`). Move it there only if a newer release lands on
+  unstable first.
