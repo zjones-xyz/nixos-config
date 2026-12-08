@@ -1081,6 +1081,7 @@ costs no cache hit; Orca keeps its bwrap bind-mount (§#166).
        ```
 2. [ ] Connect Bambu Studio to VP-athena (.95) and confirm it no longer fails
        with `code=-1`.
+
 ## #214 Dux Shell 2.0 — verify after the first switch
 
 The first launch of Dux 2.0 moves `DankMaterialShell/` to `dms/` under
