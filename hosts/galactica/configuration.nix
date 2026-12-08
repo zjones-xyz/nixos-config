@@ -432,7 +432,6 @@
       "array-YWAH"
       "special-3255"
       "special-3296"
-      "special-768C"
       "special-8162"
     ];
   };
@@ -479,9 +478,6 @@
       } luks,discard,nofail
       # s-768C's replacement (MANUAL-STEPS.md §#294). UUID set at luksFormat --uuid.
       special-3296 UUID=ca56976c-5883-453a-93f9-d6566551be5f ${
-        config.sops.secrets."luks/arrayKeyFile".path
-      } luks,discard,nofail
-      special-768C UUID=f0a8f677-290b-4607-9422-d3cbd43b7666 ${
         config.sops.secrets."luks/arrayKeyFile".path
       } luks,discard,nofail
       special-8162 UUID=2fccd949-3fad-4a91-a218-c55aab11c553 ${
@@ -639,13 +635,6 @@
   # ~20 h spinner long test clear of the scrub, which starts on the 1st and
   # runs ~12 h. No stagger: the index counts every disk, SSDs included.
   homelab.smart.selfTests = "(S/../../7/03|L/../15/./03)";
-  # s-768C has read attr 5 FAILING_NOW (raw 0, spare pool 180 = 0) since before
-  # the pool was built (HARDWARE-MAP.md). Ignore the stuck flag; warn when the
-  # raw remap count moves. Listed before DEVICESCAN, which then skips it.
-  services.smartd.devices = [{
-    device = "/dev/disk/by-id/ata-CT480BX500SSD1_2422E8B6768C";
-    options = "-i 5 -R 5!";
-  }];
 
   # Flipped after staging issuance was proven (which is what the flag is
   # for). Separate cert storage per CA, so this is freely reversible.
