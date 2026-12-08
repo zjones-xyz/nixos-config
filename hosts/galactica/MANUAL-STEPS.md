@@ -2376,3 +2376,22 @@ Only steps 4–8 need the machine off; everything else runs live.
     `s-3296` in and `s-768C` out, its §5 caddy label list; `DISK-DRAWER.md`
     rows swapped, keeping `s-768C`'s attr-5 note; `fleet-inventory` locations.
     Print the `s-3296` caddy label.
+
+**Optional, after the window — small files onto the special vdev** (`DECISIONS.md` §#294)
+
+16. [ ] **Set the threshold pool-wide.** `tank/appdata` keeps its own `64K`:
+    ```sh
+    sudo zfs set special_small_blocks=32K tank
+    zfs get -r -o name,value,source special_small_blocks tank   # appdata 64K local, the rest 32K inherited
+    ```
+    Only new writes follow it.
+17. [ ] **Move existing small files**, one dataset at a time, on the ones you
+    browse. Read the special vdev's `ALLOC` in `zpool list -v tank` before and
+    after; expect a few GiB, not tens.
+    ```sh
+    sudo zfs rewrite -P -r -x /tank/sort/public
+    sudo zfs rewrite -P -r -x /tank/photos/immich_archived
+    ```
+    `-P` keeps blocks' logical birth times (`physical_rewrite` is enabled on
+    `tank`), so they don't show up as changed in snapshots or incremental sends.
+    Skip the cold `backups/*` unless browsing them turns out to be slow.
