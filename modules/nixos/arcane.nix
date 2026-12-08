@@ -21,16 +21,15 @@ let
           - PROJECTS_DIRECTORY=/home/z/homelab-stacks/memory-alpha
           - TZ=America/Los_Angeles
         volumes:
-          # Arcane manages containers/compose stacks directly, so — like
-          # Dockge — it needs full read/write socket access, not the
-          # read-only proxy Traefik uses.
+          # Arcane manages containers/compose stacks directly, so it needs
+          # full read/write socket access, not the read-only proxy Traefik
+          # uses.
           - "/run/docker.sock:/var/run/docker.sock"
           - "/home/z/arcane/data:/app/data"
-          # Same stacks directory Dockge already manages (modules/nixos/dockge.nix)
-          # rather than a second, divergent projects tree. Bind-mounted at the
-          # same path on both sides: Arcane shells out to `docker compose`
-          # against host paths for projects it manages, so the in-container
-          # path must match the host path.
+          # The stacks tree, bind-mounted at the same path on both sides:
+          # Arcane shells out to `docker compose` against host paths for
+          # projects it manages, so the in-container path must match the
+          # host path.
           - "/home/z/homelab-stacks/memory-alpha:/home/z/homelab-stacks/memory-alpha"
         networks:
           - proxy
@@ -53,16 +52,12 @@ in
   sops.secrets."arcane/encryptionKey".owner = "z";
   sops.secrets."arcane/jwtSecret".owner = "z";
 
-  # Both hop through docker-proxy-network's `proxy` network, defined in
-  # traefik.nix. List merging means this doesn't require editing that file.
-  systemd.services.docker-proxy-network = {
-    before = [ "arcane.service" ];
-    requiredBy = [ "arcane.service" ];
-  };
+  # Both hop through the `proxy` network (traefik.nix, docker-networks.nix).
+  homelab.dockerNetworks.proxy.services = [ "arcane" ];
 
   systemd.services.arcane = {
     description = "Arcane Docker manager";
-    after = [ "network-online.target" "docker.service" "docker-proxy-network.service" "traefik-docker.service" ];
+    after = [ "network-online.target" "docker.service" "traefik-docker.service" ];
     wants = [ "network-online.target" "docker.service" ];
     wantedBy = [ "multi-user.target" ];
 

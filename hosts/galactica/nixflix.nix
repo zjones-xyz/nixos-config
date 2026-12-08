@@ -117,8 +117,43 @@ in
       sonarrQuality = "1080p";
       radarrQuality = "1080p";
 
+      # Radarr's minimum custom-format score, pinned for the same reason. 180
+      # is upstream's value, lowered from 1000 to grab more; back to 1000 if
+      # the grabs get worse. Assigning replaces upstream's whole list, so the
+      # profile is restated, its trash_id following radarrQuality as upstream's does.
+      config.radarr.radarr.quality_profiles = [
+        {
+          trash_id =
+            if config.nixflix.recyclarr.radarrQuality == "4K" then
+              "5128baeb2b081b72126bc8482b2a86a0" # [SQP] SQP-1 (2160p)
+            else
+              "0896c29d74de619df168d23b98104b22"; # [SQP] SQP-1 (1080p)
+          reset_unmatched_scores.enabled = true;
+          min_format_score = 180;
+        }
+      ];
+
       # ⚠ `cleanupUnmanagedProfiles` stays OFF: on, it deletes every profile
       # the managed list does not name, stock and hand-made included.
+    };
+
+    # ── *arr Connect: ntfy ──────────────────────────────────────────────────
+    # ⚠ The notif units own Settings → Connect on every *arr: anything not
+    # declared here is deleted on their next run (DECISIONS.md §10). The
+    # Lidarr → Navidrome rescan is the other entry, on by default.
+    notif.ntfy = {
+      enable = true;
+      serverUrl = "https://ntfy.monitor.zjones.dev";
+      topics = [ "nixflix" ];
+      # Events are off in each *arr's schema until set. Imports, upgrades
+      # and anything needing a hand; not grabs. Keys each *arr lacks are ignored.
+      onDownload = true;
+      onReleaseImport = true;
+      onUpgrade = true;
+      onHealthIssue = true;
+      onManualInteractionRequired = true;
+      onDownloadFailure = true;
+      onImportFailure = true;
     };
 
     # ── Music: acquisition ──────────────────────────────────────────────────
@@ -223,13 +258,49 @@ in
           QueueingSystemEnabled = false;
           MaxActiveDownloads = 2000;
           MaxActiveTorrents = 200;
+
+          # Default share limits: stop at ratio 3.0 or 14 days, whichever is
+          # first; the *arrs then remove the stopped torrent (the library copy
+          # is a hardlink and stays). Only torrents with no limit of their own
+          # get this, so an indexer's Prowlarr seed limits override it.
+          GlobalMaxRatio = 3;
+          GlobalMaxSeedingMinutes = 20160;
         };
       };
     };
   };
 
+  # ── The `media` gid: the live number, not nixflix's ───────────────────────
+  # nixflix declares 169, but the group was created as 991 while nixflix still
+  # wiped its gid, and everything on tank carries 991. NixOS never renumbers a
+  # live group, so this records reality. mkForce, so a module forcing another
+  # number fails evaluation instead of winning silently (READING-STACK.md §4.7).
+  users.groups.${config.nixflix.globals.libraryOwner.group}.gid = lib.mkForce 991;
+
+  # ── qBittorrent's WebUI API key, from sops ────────────────────────────────
+  # The conf is reinstalled from the store on every start, so a key made in
+  # the UI dies with the next restart. qBittorrent keeps it in plaintext, so
+  # write the sops value in after the install (mkAfter orders this behind it)
+  # rather than declaring it, which would put it in the world-readable store.
+  systemd.services.qbittorrent.serviceConfig.ExecStartPre = lib.mkAfter [
+    (pkgs.writeShellScript "qbittorrent-apikey" ''
+      set -eu
+      umask 077
+      conf="${config.services.qbittorrent.profileDir}/qBittorrent/config/qBittorrent.conf"
+      ${pkgs.gawk}/bin/awk -v keyfile=${config.sops.secrets."nixflix/qbittorrentApiKey".path} '
+        BEGIN { getline key < keyfile }
+        /^WebUI\\APIKey=/ { next }
+        { print }
+        $0 == "[Preferences]" { print "WebUI\\APIKey=" key; done = 1 }
+        END { if (!done) print "[Preferences]\nWebUI\\APIKey=" key }
+      ' "$conf" > "$conf.tmp"
+      mv "$conf.tmp" "$conf"
+    '')
+  ];
+
   # ── FlareSolverr: two corrections to upstream's wiring ────────────────────
-  # Local because we track upstream nixflix; delete when upstream adopts them.
+  # Local because the nixflix-exp fork does not carry them correctly yet;
+  # delete as it adopts them.
   # MANUAL-STEPS.md §12 "FlareSolverr" carries the full argument.
   # (1) Upstream's 30s readiness probe dies inside the cold Chromium launch
   #     (43s on fast hardware) and an ExecStartPost failure kills the unit —
@@ -312,22 +383,13 @@ in
       )
   );
 
-  # ── qBittorrent's umask ───────────────────────────────────────────────────
-  # nixflix sets this for every *arr and SABnzbd defaults `permissions = 775`,
-  # but its qBittorrent module sets neither and nor does nixpkgs' — so release
-  # directories land 0755 and nothing else in `media` can write inside one.
-  # ⚠ A umask covers new files only; MANUAL-STEPS §12 step 10 repairs the rest.
-  systemd.services.qbittorrent = lib.mkIf config.nixflix.torrentClients.qbittorrent.enable {
-    serviceConfig.UMask = "0002";
-  };
-
-
   # ── ProtonVPN NAT-PMP → qBittorrent listen port ───────────────────────────
-  # nixflix's vpn.openVPNPorts models a STATIC forwarded port; Proton only
-  # hands out NAT-PMP leases (~60s, port changes on reconnect). Without this
-  # loop no peer can initiate a connection, which kills seeding. If the
-  # provider ever changes to static forwarding, delete this block and set
-  # openVPNPorts instead.
+  # nixflix's vpn.openVPNPorts does two jobs — publish a STATIC forwarded port
+  # AND open it in the namespace firewall — and Proton fits neither: its
+  # NAT-PMP leases last ~60s and the port changes on reconnect. So this loop
+  # owns both halves; leaving either undone means no peer can initiate a
+  # connection, which kills seeding. If the provider ever changes to static
+  # forwarding, delete this block and set openVPNPorts instead.
   systemd.services.protonvpn-natpmp = {
     description = "Renew ProtonVPN NAT-PMP forward and publish it to qBittorrent";
 
@@ -342,12 +404,30 @@ in
     wants = [ "qbittorrent.service" ];
     wantedBy = [ "multi-user.target" ];
 
+    # ⚠ Load-bearing: nixflix reinstalls qBittorrent.conf from the store on
+    # every start, so a restart silently reverts the listen port this loop
+    # set over the API — and the loop, which only acts when the port CHANGES,
+    # would never notice. Restarting with qBittorrent resets that memory.
+    partOf = [ "qbittorrent.service" ];
+
     serviceConfig = {
       # A supervised forever-loop, not a oneshot: the lease dies in ~60s and
       # the port changes across reconnects, so this must keep running.
       Restart = "always";
       RestartSec = 15;
-      DynamicUser = true;
+
+      # Was DynamicUser. The loop now maintains its own iptables rule inside
+      # the namespace, and iptables' /run lock is root-owned 0600 — reachable
+      # by UID 0 without CAP_DAC_OVERRIDE, not by a dynamic user holding
+      # CAP_NET_ADMIN. Root bounded to that one capability, plus the sandbox
+      # DynamicUser was implying, is the smaller of the two compromises.
+      CapabilityBoundingSet = [ "CAP_NET_ADMIN" ];
+      NoNewPrivileges = true;
+      ProtectSystem = "strict";
+      ProtectHome = true;
+      PrivateTmp = true;
+      ReadWritePaths = [ "/run" ]; # the xtables lock
+
       LoadCredential = [
         "qbPassword:${config.sops.secrets."nixflix/qbittorrentPassword".path}"
       ];
@@ -359,6 +439,7 @@ in
         "QB_URL=http://${config.nixflix.torrentClients.qbittorrent.connectionAddress}:${toString config.nixflix.torrentClients.qbittorrent.webuiPort}"
         "QB_USER=admin"
         "GATEWAY=${gateway}"
+        "WG_IFACE=wg0"
       ];
 
       # writeShellApplication: shellcheck runs over the .sh at build time.
@@ -369,12 +450,15 @@ in
             libnatpmp
             curl
             coreutils
+            iptables
           ];
           text = builtins.readFile ./protonvpn-natpmp.sh;
         }
       );
     };
   };
+
+  environment.systemPackages = [ pkgs.libnatpmp ];
 
   # ── ProtonVPN tunnel health check ─────────────────────────────────────────
   # wg.service is a RemainAfterExit oneshot, so an outage AFTER boot is
@@ -458,5 +542,31 @@ in
     # ⚠ Must stay the plaintext of the PBKDF2 hash in serverConfig, or every
     # *arr grab fails to authenticate.
     "nixflix/qbittorrentPassword" = { };
+
+    # WebUI API key, for homepages.nix's widget; qBittorrent's ExecStartPre
+    # writes it into the conf, hence the owner. Must be `qbt_` + 28 chars, or
+    # qBittorrent ignores it.
+    "nixflix/qbittorrentApiKey".owner = config.services.qbittorrent.user;
+
+    # Prowlarr indexer credentials. ⚠ Key names are plaintext in the sops
+    # file and this repo is public, so they stay neutral; which indexer each
+    # one belongs to is in nixflix-exp's galactica/indexers.nix.
+    "nixflix/indexer1Key" = { };
+    "nixflix/indexer2Key" = { };
+    "nixflix/indexer3Key" = { };
+
+    # Read-only token for the private nixflix-exp flake input.
+    "nixflix/githubAccessToken" = { };
   };
+
+  # ── Fetching the private nixflix input ────────────────────────────────────
+  # `!include` tolerates the missing file, so a host without the secret still
+  # evaluates — and then fails only on fetching the fork. The first switch has
+  # to pass the token by hand: MANUAL-STEPS.md §#197.
+  sops.templates."nix-access-tokens".content = ''
+    access-tokens = github.com=${config.sops.placeholder."nixflix/githubAccessToken"}
+  '';
+  nix.extraOptions = ''
+    !include ${config.sops.templates."nix-access-tokens".path}
+  '';
 }
