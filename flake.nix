@@ -119,18 +119,23 @@
     };
 
     # Kimi Code CLI and Hermes Agent (pegasus) — terminal coding agents not in
-    # nixpkgs; each is its upstream's own uv2nix flake. Follow nixpkgs-apps
-    # like hushmic-nix above. Hermes's home-manager input only feeds its own
-    # checks, so it follows ours rather than locking a second copy.
+    # nixpkgs; each is its upstream's own uv2nix flake. Kimi follows
+    # nixpkgs-apps like hushmic-nix above; Hermes is held back (below). Its
+    # home-manager input only feeds its own checks, so it follows ours.
     kimi-cli = {
       url = "git+https://github.com/MoonshotAI/kimi-cli.git";
       inputs.nixpkgs.follows = "nixpkgs-apps";
     };
     hermes-agent = {
       url = "git+https://github.com/NousResearch/hermes-agent.git";
-      inputs.nixpkgs.follows = "nixpkgs-apps";
+      inputs.nixpkgs.follows = "nixpkgs-hermes";
       inputs.home-manager.follows = "home-manager";
     };
+    # Hermes held back on its own lane pin: its pm-packages.nix patches
+    # patchelf with a fix written for 0.19.2, and unstable reverted to 0.15.2,
+    # where it doesn't apply. 1d06008 is the last lane rev on 0.19.2. Back to
+    # nixpkgs-apps once hermes or nixpkgs moves: #252.
+    nixpkgs-hermes.url = "git+https://github.com/NixOS/nixpkgs.git?ref=nixos-unstable&rev=1d060086d60cb76a40cf37109f979d88a5bd6396&shallow=1";
 
     # Apps that should move faster than the 26.05 system — deliberately NOT
     # inputs.nixpkgs.follows. Handed to every host's Home Manager as
@@ -167,21 +172,6 @@
       in
       map (line: builtins.head (nixpkgs.lib.splitString "=" line)) declarations;
 
-    # ── Bambuddy's virtual-printer CA in the slicers' printer.cer ──
-    # OrcaSlicer trusts printers only via its bundled cert/printer.cer, and
-    # SLIC3R_FHS bakes its path into the binary, so the CA is appended in the
-    # package itself. serenity's casks: modules/darwin/slicer-certs.nix.
-    bambuddyCa = ./certs/bambuddy-vp-ca.crt;
-    withBambuddyCa = appDir: pkg:
-      pkg.overrideAttrs (old: {
-        postInstall = (old.postInstall or "") + ''
-          cer=$out/share/${appDir}/cert/printer.cer
-          test -f "$cer"
-          [ -z "$(tail -c1 "$cer")" ] || echo >> "$cer"
-          cat ${bambuddyCa} >> "$cer"
-        '';
-      });
-
     # ── nixpkgs-apps for every host's Home Manager ──
     # Passed to each home.nix as `pkgsApps` (policy: docs/NIXPKGS-APPS.md).
     # A separate nixpkgs instance, so it needs its own allowUnfree:
@@ -217,6 +207,11 @@
           publicFacing = true;
         };
       };
+    };
+
+    checks.x86_64-linux.lint = import ./checks/lint {
+      pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      src = ./.;
     };
 
     nixosConfigurations = {
@@ -273,17 +268,15 @@
               # opera-flake's pinned deb (129.0.5823.65) 404s — Opera's CDN
               # only serves a handful of recent stable builds and the flake
               # hasn't re-run its own update.sh since that commit. Override
-              # to the current live build until upstream catches up.
-              operaBrowser = opera-flake.packages.x86_64-linux.opera.overrideAttrs (old: rec {
-                version = "135.0.5973.133";
+              # to a live build. update-apps.yml moves this pin via
+              # .github/scripts/opera-bump.sh, which edits these lines.
+              operaBrowser = opera-flake.packages.x86_64-linux.opera.overrideAttrs (_old: rec {
+                version = "141.0.6089.55";
                 src = nixpkgs.legacyPackages.x86_64-linux.fetchurl {
                   url = "https://download3.operacdn.com/ftp/pub/opera/desktop/${version}/linux/opera-stable_${version}_amd64.deb";
-                  hash = "sha256-EAmqAX4XKllVk1bN8sNBRcetUhIA0huoIu4jVNMlb0k=";
+                  hash = "sha256-rW4wIcN8P/WFvydLuKWRmaHnxlwv8m+fIZsmXefrZdI=";
                 };
               });
-              # Appends Bambuddy's CA to OrcaSlicer's printer.cer (see the
-              # banner above); home.nix applies it to pkgsApps.orca-slicer.
-              inherit withBambuddyCa;
             };
             # Niri's own auto-generated ~/.config/niri/config.kdl (a plain,
             # not-home-manager-owned file, hand-edited in place during Niri

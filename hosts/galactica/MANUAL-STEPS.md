@@ -1092,7 +1092,8 @@ and the guest one is on the LAN. What remains — 4-8 below, the public
 checklist plus the two traps worth knowing before starting: the sops entry in
 step 5 must exist *before* the switch that references it (a missing key fails
 activation, not eval), and `guest.zjones.xyz` has a LAN rewrite but no Traefik
-router, so step 6 should be tested from on-network as well as off.
+router, so step 6 should be tested from on-network as well as off; step 6a
+adds that router.
 
 4. [ ] **Create the Pangolin Site.** Pangolin admin → Sites → create
    `galactica` (Newt connector). Copy the issued **id** and **secret**.
@@ -1109,6 +1110,18 @@ router, so step 6 should be tested from on-network as well as off.
    resolve; `localhost:<published port>` does, same as memory-alpha's
    Jellyfin resource). Keep whatever auth/SSO the old Tower resource had.
    Verify from off-LAN (phone on cellular).
+
+6a. [ ] **Add a `guest-xyz` Traefik router** (a `.nix` change, so a PR). In
+   `homepages.nix`, add a router for ``Host(`guest.zjones.xyz`)`` on
+   `websecure` with `tls.certResolver = "letsencrypt"`, pointing at
+   `guest-svc`, the same fix memory-alpha uses for `jellyfin.zjones.xyz`
+   (`jellyfin-xyz` in `modules/nixos/traefik.nix`). Without it, the LAN
+   split-horizon rewrite sends LAN clients to galactica, where no router
+   matches. The cert is a DNS-01 order in the `zjones.xyz` zone, so check
+   galactica's `cloudflare/apiToken` can edit DNS there before switching.
+   Keep it a separate router with no shared SANs, so a failed `.xyz` order
+   can't touch the `guest.zjones.dev` cert. Verify from a LAN client:
+   `curl -sI https://guest.zjones.xyz` returns the dashboard, not a 404.
 
 7. [ ] **Verify the guest links actually work from outside.** The guest
    dashboard currently lists only Jellyfin (`jellyfin.zjones.dev`) — confirm
@@ -1598,6 +1611,8 @@ Written alongside `READING-STACK.md`; deployed in the order below.
    (not nixflix's 169, which is why the resolver reads `getent` at unit-start
    instead of trusting the constant), and `z` is **not a member**
    (`uid=1000(z) gid=100(users)`). The uid is 1000 as assumed.
+   Superseded since: #222 pinned the gid to 991 and #228 removed the resolver,
+   so Grimmory now also gets `GROUP_ID=991` directly (`READING-STACK.md` §4.7).
    ```bash
    sudo chown 1000:media /tank/books/library /tank/books/bookdrop
    sudo chmod 2775 /tank/books/library /tank/books/bookdrop
@@ -2145,3 +2160,131 @@ would then remove them. Step 2 exempts them first.
 6. [ ] **Recyclarr.** After its next sync, Radarr's SQP-1 profile has a minimum
    custom-format score of 180. Too much junk getting through → set it to 1000
    in `nixflix.nix`.
+
+## #262 Karakeep on Gemini — owner steps
+
+`karakeep.nix` reads `karakeep/geminiApiKey`. A missing key fails
+**activation**, so step 2 had to happen before the switch.
+
+Switched from the PR branch on 2026-11-12. That switch also failed five
+containers on missing Docker networks, which the weekly `docker system prune`
+had deleted; recovered by restarting the network oneshots. Not caused by this
+PR; the lasting fix is pending in #263.
+
+1. [x] **Get a Gemini API key** at <https://aistudio.google.com/apikey>
+   **and attach billing to its project.** On the free tier Google may use the
+   requests (bookmark text and images) to improve its products. Billing on
+   2026-11-12; the bookmarks saved before that went out under free-tier terms.
+   No spending cap is configured: set a budget alert in the project.
+2. [x] **Add it to sops** on galactica or serenity, the only hosts that can
+   decrypt `secrets/galactica.yaml`, under the existing `karakeep:` key:
+   ```sh
+   SOPS_AGE_KEY=$(sudo ssh-to-age -private-key -i /etc/ssh/ssh_host_ed25519_key) \
+     sops secrets/galactica.yaml
+   ```
+   ```yaml
+   karakeep:
+       geminiApiKey: <the key>
+   ```
+   Went to `main` as edd567e and was merged into the PR branch.
+3. [x] **Switch, then check tagging.** Add a bookmark; within a minute it
+   should carry AI tags. Verified 2026-11-12. If not:
+   ```sh
+   journalctl -u docker-karakeep-web --since -10min | grep -i -E 'inference|embedding|error'
+   ```
+   ⚠ A 404 naming the model means the model ID was retired: pick a current
+   Flash-Lite ID from <https://ai.google.dev/gemini-api/docs/models>.
+4. [ ] **Check embeddings separately.** Tags prove nothing about them:
+   tagging and embedding are separate jobs, so one can work while the other
+   fails. Look for successful embedding jobs and no errors, then try a
+   semantic search:
+   ```sh
+   journalctl -u docker-karakeep-web --since -1h | grep -i embedding
+   ```
+   Embeddings verified 2026-11-12: two new bookmarks generated and indexed
+   3072-dimension vectors, no errors. Still to do: a semantic search query.
+   ⚠ Karakeep drops semantic hits scoring under 0.75 in Meilisearch, so an
+   empty result can mean low scores rather than a broken index.
+   ⚠ Karakeep sends up to 8000 characters (`EMBEDDING_CONTEXT_LENGTH`),
+   close to gemini-embedding-001's input limit. If long pages fail, lower it.
+5. [ ] **Backfill old bookmarks.** Admin → Background jobs: regenerate AI
+   tags and re-run embeddings for all bookmarks. Roughly $0.001–0.004 per
+   bookmark at 2026-11 prices. ⚠ If the Unraid-era instance had AI tagging,
+   regenerating replaces those AI-attached tags with Gemini's; tags you added
+   by hand stay.
+
+Later, if needed:
+- **Rotating the key:** update `karakeep/geminiApiKey` in sops and switch,
+  then `sudo systemctl restart docker-karakeep-web`. The switch rewrites the
+  env file but does not restart the container.
+- **Long pages come back with no tags:** `gemini-3.5-flash-lite` reasons
+  before answering, and the reasoning counts against Karakeep's 2048-token
+  output cap. Set `OPENAI_REASONING_EFFORT = "low"` in `karakeep.nix`; it
+  also lowers cost.
+
+## #272 ARM (Automatic Ripping Machine) — owner steps before first switch
+
+`hosts/galactica/arm.nix` runs ARM as a privileged container at
+`autoripper.{internal,zjones.dev}`. Upstream supports only that shape: the
+container runs its own udev to notice a disc and mounts it itself. Both names
+are LAN-only: split-horizon rewrites, no Pangolin route, no tailnet node.
+State lives in a plain directory, `tank/appdata/arm`. Rips go to a new
+dataset, `tank/arm`. It takes the Unraid `arm` share's place, but not its
+tier: it is Regenerable (`SHARES.md` §5, owner's call 2026-11-28). Rips pass
+through on their way to the library and can be redone from the disc.
+
+The dataset has to exist **before** the first switch. Otherwise tmpfiles
+creates `/tank/arm` as a plain directory on tank's root dataset.
+
+1. [x] **Confirm the drive is visible.** `lsscsi` isn't installed; util-linux
+   covers it. `lsblk -S -o NAME,TYPE,TRAN,MODEL` should list the BD-ROM as
+   `sr0`, type `rom`, transport `sata`.
+   `ls -d /sys/class/scsi_generic/*/device/block/sr*` names its `sg` node.
+   ARM uses whatever the container sees at start, so no device path is
+   configured.
+   ✅ Checked 2026-11-28, after the switch: `sr0` answers on `sg2`.
+2. [x] **Create and tag the dataset:**
+   ```sh
+   sudo zfs create tank/arm
+   sudo zfs set homelab:tier=regenerable tank/arm
+   ```
+   No `org.torsion.borgmatic:backup` tag: nothing here goes offsite.
+3. [ ] **Old Unraid rips, if any were kept:** copy them into
+   `/tank/arm/media/completed/` (music into `/tank/arm/music/`) and chown to
+   `z:users`. Skip this if the share was never carried over.
+4. [x] **First switch.** Confirm `docker-arm` starts (`journalctl -u
+   docker-arm`; a UID/GID complaint there means a volume isn't owned by `z`),
+   that `autoripper.internal` and `autoripper.zjones.dev` serve the login page,
+   and that the LE cert issues.
+   ✅ 2026-11-28: container up, drive detected, login page served with a valid cert.
+5. [x] **Change the admin password.** Upstream ships `admin` / `password`.
+   Change it in ARM's UI on first login.
+6. [x] **OMDb key into sops — before the next switch.** `arm.nix` writes
+   `RIPMETHOD`, `SKIP_TRANSCODE`, `METADATA_PROVIDER` and `OMDB_API_KEY` into
+   `/tank/appdata/arm/config/arm.yaml` on every container start, so editing
+   those keys by hand doesn't stick. Every other key stays ARM's to edit in that
+   file. The API key comes from sops, and a key missing from
+   `secrets/galactica.yaml` fails activation:
+   1. [x] Get a free key at <https://www.omdbapi.com/apikey.aspx>.
+   2. [x] `sops secrets/galactica.yaml` and add it under `arm: omdbApiKey:`.
+   3. [x] Switch, then check `grep -E '^(RIPMETHOD|SKIP_TRANSCODE|METADATA_PROVIDER):' /tank/appdata/arm/config/arm.yaml`.
+   To change the key later, edit sops, switch, then
+   `sudo systemctl restart docker-arm`; a secret change alone doesn't restart it.
+   ✅ 2026-11-28: switched; the three keys read `mkv` / `true` / `omdb`.
+   `APPRISE` (ntfy) is still a hand edit: it points at
+   `/etc/arm/config/apprise.yaml`, whose `NTFY_*` keys take the topic and URL.
+7. [ ] **MakeMKV key.** ARM fetches the free beta key itself. If you've bought
+   one, put it in `MAKEMKV_PERMA_KEY`; that stops the beta-key refresh.
+8. [x] **Test rip.** Insert a DVD, then a Blu-ray. Each should appear as a job
+   in the UI within a minute and land in `/tank/arm/media/completed/`. If
+   nothing happens, `docker exec arm ls -l /dev/sr0 /dev/sg*` shows whether
+   the container sees the drive. ⚠ UHD discs need LibreDrive-capable firmware on the drive.
+   ✅ 2026-11-28: owner's test rip works.
+9. [ ] **Get rips into the library.** `completed/` is not a library path, so
+   nothing picks rips up automatically. Move them by hand into
+   `/tank/media_staging/jellyfin`, or use Radarr's manual import.
+   Later, owner's intent: open file access to `tank/arm` from other machines
+   (an NFS export or SMB share), so rips can be fetched without SSH. Not yet
+   scoped.
+10. [ ] **Dashboard.** Confirm the `ARM` entry in Media Management renders
+    (`sh-automatic-ripping-machine.png`) and its status dot is green.
