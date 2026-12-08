@@ -30,6 +30,17 @@ let
         ${lib.escapeShellArg "${cfg.url}/${cfg.topic}"}
     '';
   };
+
+  # smartd hands its message to one mailer: copy it to smart.nix's MOTD hook,
+  # then to ntfy. Both read the same SMARTD_* environment.
+  smartdMailer = pkgs.writeShellApplication {
+    name = "smartd-alert";
+    text = ''
+      msg="$(cat)"
+      printf '%s\n' "$msg" | ${config.homelab.smart.motdMailer} "$@" || true
+      printf '%s\n' "$msg" | ${lib.getExe ntfyAlert} "$@"
+    '';
+  };
 in
 {
   # ── Host alerts → ntfy ──────────────────────────────────────────────────────
@@ -96,7 +107,7 @@ in
     services.smartd.notifications.mail = lib.mkIf config.homelab.smart.monitor {
       enable = true;
       recipient = "ntfy";
-      mailer = lib.getExe ntfyAlert;
+      mailer = lib.getExe smartdMailer;
     };
   };
 }

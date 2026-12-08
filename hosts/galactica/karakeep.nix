@@ -35,34 +35,25 @@ in
     MEILI_MASTER_KEY=${config.sops.placeholder."karakeep/meiliMasterKey"}
   '';
 
+  # Gemini API key for tagging and embeddings. Its own template so only
+  # karakeep-web gets it, not Meilisearch.
+  sops.secrets."karakeep/geminiApiKey" = { };
+  sops.templates."karakeep-ai.env".content = ''
+    OPENAI_API_KEY=${config.sops.placeholder."karakeep/geminiApiKey"}
+  '';
+
   systemd.tmpfiles.rules = [
     "d ${dataDir} 0750 root root - -"
     "d ${dataDir}/data 0750 root root - -"
     "d ${dataDir}/meilisearch 0750 root root - -"
   ];
 
-  # `docker network create` isn't declarative — same oneshot shape as
-  # traefik-galactica.nix's docker-proxy-network.
-  systemd.services.docker-karakeep-network = {
-    description = "Create the karakeep container network";
-    after = [ "docker.service" ];
-    requires = [ "docker.service" ];
-    before = [
-      "docker-karakeep-web.service"
-      "docker-karakeep-chrome.service"
-      "docker-karakeep-meilisearch.service"
-    ];
-    requiredBy = [
-      "docker-karakeep-web.service"
-      "docker-karakeep-chrome.service"
-      "docker-karakeep-meilisearch.service"
-    ];
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-      ExecStart = "${pkgs.bash}/bin/bash -c '${config.virtualisation.docker.package}/bin/docker network inspect karakeep >/dev/null 2>&1 || ${config.virtualisation.docker.package}/bin/docker network create karakeep'";
-    };
-  };
+  # Own network so the three resolve each other by name (docker-networks.nix).
+  homelab.dockerNetworks.karakeep.services = [
+    "docker-karakeep-web"
+    "docker-karakeep-chrome"
+    "docker-karakeep-meilisearch"
+  ];
 
   # tank's crypttab entries are all `nofail` (configuration.nix) — a degraded
   # boot with the array unimported is a real state on this host, and without
@@ -84,8 +75,22 @@ in
         NEXTAUTH_URL = "https://karakeep.zjones.dev";
         # Locked down — see MANUAL-STEPS.md §15.
         DISABLE_SIGNUPS = "true";
+
+        # ── AI tagging + semantic search: Gemini via its OpenAI-compatible API ──
+        # Overriding the base URL turns embedding indexing off by default, hence
+        # the explicit enable. gemini-embedding-001 returns 3072 dimensions
+        # unless asked otherwise; Karakeep's 1536 default would mismatch.
+        OPENAI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/";
+        INFERENCE_TEXT_MODEL = "gemini-3.5-flash-lite";
+        INFERENCE_IMAGE_MODEL = "gemini-3.5-flash-lite";
+        EMBEDDING_TEXT_MODEL = "gemini-embedding-001";
+        EMBEDDING_DIMENSIONS = "3072";
+        EMBEDDING_ENABLE_AUTO_INDEXING = "true";
       };
-      environmentFiles = [ config.sops.templates."karakeep.env".path ];
+      environmentFiles = [
+        config.sops.templates."karakeep.env".path
+        config.sops.templates."karakeep-ai.env".path
+      ];
       volumes = [ "${dataDir}/data:/data" ];
       ports = [ "127.0.0.1:${toString port}:3000" ];
       extraOptions = [ "--network=karakeep" ];

@@ -1,5 +1,26 @@
 { config, pkgs, lib, ... }:
 
+let
+  motdDir = "/var/lib/smartd-motd";
+
+  # Runs as nixpkgs' smartd-notify.sh "mailer". The mail on stdin repeats
+  # smartd's SMARTD_* environment, so it is drained and dropped.
+  motdHook = pkgs.writeShellScriptBin "smartd-motd-hook" ''
+    PATH=${lib.makeBinPath [ pkgs.coreutils pkgs.gnused ]}
+    cat > /dev/null
+
+    serial="$(printf '%s' "''${SMARTD_DEVICEINFO:-}" | sed -n 's|.*S/N:\([^,]*\).*|\1|p')"
+    disk="$SMARTD_DEVICESTRING"
+    [ -n "$serial" ] && disk="$disk *''${serial: -4}"
+    msg="''${SMARTD_MESSAGE#"Device: $SMARTD_DEVICESTRING, "}"
+    first="$(date -d "@''${SMARTD_TFIRSTEPOCH:-$(date +%s)}" +%F)"
+    key="$(printf '%s-%s' "$SMARTD_DEVICE" "$SMARTD_FAILTYPE" | tr -c 'A-Za-z0-9-' '_')"
+
+    mkdir -p ${motdDir}
+    printf '⚠ SMART %s: %s (first %s, last %s)\n' \
+      "$disk" "$msg" "$first" "$(date +%F)" > "${motdDir}/$key"
+  '';
+in
 {
   # ── SMART tooling, fleet-wide ───────────────────────────────────────────────
   # Imported from common.nix rather than per-host, so `smartctl` exists on every
@@ -20,6 +41,15 @@
       The `smartctl` binary is installed regardless of this setting; only the
       polling daemon is gated.
     '';
+  };
+
+  # smartd takes a single mailer; a module that also wants the warning (alerts.nix)
+  # overrides `mailer` and calls this hook from its own.
+  options.homelab.smart.motdMailer = lib.mkOption {
+    type = lib.types.str;
+    internal = true;
+    readOnly = true;
+    default = "${motdHook}/bin/smartd-motd-hook";
   };
 
   options.homelab.smart.selfTests = lib.mkOption {
@@ -49,7 +79,9 @@
         # Full attribute set + the drive's own offline collection/autosave.
         # Self-tests are opt-in per host (selfTests above): only hosts whose
         # SMART data reaches Scrutiny have anyone reading the result.
-        defaults.monitored = "-a -o on -S on"
+        # `-M daily`: re-warn while a problem persists, which keeps its
+        # login-message entry (below) fresh.
+        defaults.monitored = "-a -o on -S on -M daily"
           + lib.optionalString (config.homelab.smart.selfTests != null)
             " -s ${config.homelab.smart.selfTests}";
 
@@ -57,8 +89,23 @@
         notifications.wall.enable = false;
       };
     })
+
+    # ── SMART warnings in the SSH login message ──
+    # One file per device and failure type, rewritten on every warning;
+    # tmpfiles drops it 3 days (by mtime) after the last one, so a fixed disk
+    # clears itself. pam_motd prints the directory after the build line
+    # (motd.nix), and nothing at all when it is empty.
+    (lib.mkIf config.homelab.smart.monitor {
+      services.smartd.notifications.mail = {
+        enable = true;
+        mailer = lib.mkDefault config.homelab.smart.motdMailer;
+      };
+      environment.systemPackages = [ motdHook ];
+      systemd.tmpfiles.rules = [ "d ${motdDir} 0755 root root m:3d" ];
+      security.pam.services.sshd.rules.session.motd.settings.motd_dir = motdDir;
+    })
   ];
 
-  # Alerts: smartd's mail notification is routed to ntfy by alerts.nix on hosts
-  # that set homelab.alerts.enable.
+  # Alerts: on hosts that set homelab.alerts.enable, alerts.nix sends smartd's
+  # mail notification to ntfy as well as to the MOTD hook above.
 }
