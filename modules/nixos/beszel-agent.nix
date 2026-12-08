@@ -17,7 +17,7 @@ let
   # matching what memory-alpha runs.
   #
   # Same compose-file-in-systemd shape the rest of the fleet uses
-  # (arcane-agent.nix, dockge.nix). Docker is reached through the read-only
+  # (arcane.nix, arcane-agent.nix). Docker is reached through the read-only
   # socket proxy (cfg.dockerHost), never /run/docker.sock: `:ro` on a socket
   # mount doesn't restrict the API, so a mounted socket is root on the host.
   # The data volume persists the agent's identity across restarts.
