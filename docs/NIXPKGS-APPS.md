@@ -54,7 +54,8 @@ service defined in this repo. It takes no modules from the lane.
 On pegasus, "slicers" includes open-bamboo-networking (OrcaSlicer's network
 plugin, `pkgsApps.callPackage`) and "chat apps" includes zoom-us. The
 pegasus entries in its `DECISIONS.md` ("Desktop apps from `nixpkgs-apps`",
-"Exposed apps on the fast lane", "HushMic as the noise-suppressed mic") list
+"Exposed apps on the fast lane", "HushMic as the noise-suppressed mic",
+"Discord overrides from #290") list
 the exact set and the overrides each one carries.
 
 ## Bumps
@@ -101,7 +102,7 @@ profile, servers and Pis included:
   nixpkgs issues before switching.
 - **What the check can't see.** That list compares package names, so a
   package that already built locally before the bump never appears in it,
-  even when the bump breaks it. That includes, for example, OrcaSlicer,
+  even when the bump breaks it. That includes, for example,
   Bambu Studio, open-bamboo-networking, HushMic, the overridden ticktick and
   Claude Desktop, unfree apps that are never cached (zoom-us, opera), and
   hermes-agent's own toolchain (#242's patchelf break was one). For those, a
@@ -111,8 +112,8 @@ profile, servers and Pis included:
   so the first one on a host adds those beside the release's. For herdr on
   aarch64 that is about 87 MiB, which lands even on the Pis' SD cards.
 - **Local compiles on pegasus.** Some lane apps there carry overrides or are
-  unfree, so they build locally whenever a bump moves them (OrcaSlicer, Bambu
-  Studio, open-bamboo-networking, HushMic). Budget that time at switch, or
+  unfree, so they build locally whenever a bump moves them (Bambu Studio,
+  open-bamboo-networking, HushMic). Budget that time at switch, or
   let pegasus's background prebuild build them first (docs/PREBUILD.md). The
   list is in pegasus's
   `DECISIONS.md`, "Exposed apps on the fast lane" and "Lane exceptions from

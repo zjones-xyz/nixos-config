@@ -172,21 +172,6 @@
       in
       map (line: builtins.head (nixpkgs.lib.splitString "=" line)) declarations;
 
-    # ── Bambuddy's virtual-printer CA in the slicers' printer.cer ──
-    # OrcaSlicer trusts printers only via its bundled cert/printer.cer, and
-    # SLIC3R_FHS bakes its path into the binary, so the CA is appended in the
-    # package itself. serenity's casks: modules/darwin/slicer-certs.nix.
-    bambuddyCa = ./certs/bambuddy-vp-ca.crt;
-    withBambuddyCa = appDir: pkg:
-      pkg.overrideAttrs (old: {
-        postInstall = (old.postInstall or "") + ''
-          cer=$out/share/${appDir}/cert/printer.cer
-          test -f "$cer"
-          [ -z "$(tail -c1 "$cer")" ] || echo >> "$cer"
-          cat ${bambuddyCa} >> "$cer"
-        '';
-      });
-
     # ── nixpkgs-apps for every host's Home Manager ──
     # Passed to each home.nix as `pkgsApps` (policy: docs/NIXPKGS-APPS.md).
     # A separate nixpkgs instance, so it needs its own allowUnfree:
@@ -286,15 +271,12 @@
               # to a live build. update-apps.yml moves this pin via
               # .github/scripts/opera-bump.sh, which edits these lines.
               operaBrowser = opera-flake.packages.x86_64-linux.opera.overrideAttrs (_old: rec {
-                version = "141.0.6089.33";
+                version = "141.0.6089.55";
                 src = nixpkgs.legacyPackages.x86_64-linux.fetchurl {
                   url = "https://download3.operacdn.com/ftp/pub/opera/desktop/${version}/linux/opera-stable_${version}_amd64.deb";
-                  hash = "sha256-1pAsrUhoQsHFZxr3ync1Yj6Ig1qGRXtICrRjTF/FO7Y=";
+                  hash = "sha256-rW4wIcN8P/WFvydLuKWRmaHnxlwv8m+fIZsmXefrZdI=";
                 };
               });
-              # Appends Bambuddy's CA to OrcaSlicer's printer.cer (see the
-              # banner above); home.nix applies it to pkgsApps.orca-slicer.
-              inherit withBambuddyCa;
             };
             # Niri's own auto-generated ~/.config/niri/config.kdl (a plain,
             # not-home-manager-owned file, hand-edited in place during Niri
