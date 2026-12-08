@@ -1074,6 +1074,7 @@ DECISIONS.md, "Audio/webcam self-test on every switch".
        ```sh
        sudo systemctl start av-selftest
        ```
+
 ## #193 Exposed apps on the fast lane — owner steps and first switch
 
 Vivaldi, Chrome, Discord, Slack, Signal and Zoom now come from `nixpkgs-apps`,
