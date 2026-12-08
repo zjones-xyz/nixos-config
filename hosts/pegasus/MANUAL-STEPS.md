@@ -1084,6 +1084,7 @@ DECISIONS.md, "YubiKey → sudo and polkit only".
 4. [ ] Lock the session (DMS, and Plasma's locker if used) and log out to
        SDDM with the key plugged in: a touch must not unlock or log in; only
        the password does.
+
 ## #214 Dux Shell 2.0 — verify after the first switch
 
 The first launch of Dux 2.0 moves `DankMaterialShell/` to `dms/` under
