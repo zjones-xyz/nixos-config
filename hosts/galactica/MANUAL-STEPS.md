@@ -1598,6 +1598,8 @@ Written alongside `READING-STACK.md`; deployed in the order below.
    (not nixflix's 169, which is why the resolver reads `getent` at unit-start
    instead of trusting the constant), and `z` is **not a member**
    (`uid=1000(z) gid=100(users)`). The uid is 1000 as assumed.
+   Superseded since: #222 pinned the gid to 991 and #228 removed the resolver,
+   so Grimmory now also gets `GROUP_ID=991` directly (`READING-STACK.md` §4.7).
    ```bash
    sudo chown 1000:media /tank/books/library /tank/books/bookdrop
    sudo chmod 2775 /tank/books/library /tank/books/bookdrop
@@ -1661,13 +1663,24 @@ Written alongside `READING-STACK.md`; deployed in the order below.
    initialisation and the secrets were fine.
 
    ✅ **Recovered 2026-09-17** exactly that way — `tc.log` deleted, MariaDB up,
-   Grimmory serving. ⚠ Still unexplained: what killed the container hard enough
-   to corrupt that log. A switch stopping it is the likely cause, and if it
-   recurs the fix is MariaDB's stop timeout, not deleting the file again.
+   Grimmory serving. **Recurred 2026-10-22** on the flake-update switch (#216),
+   recovered the same way 2026-10-23.
 
-   ⟨Unrelated but visible in that datadir: it is owned by `btrbk`. That is the
-   container's `mysql` (uid 999) landing on whichever host user holds 999 —
-   these containers share the host's uid namespace. Harmless to MariaDB.⟩
+   **Cause, found on the recurrence (#221):** nothing killed it. The shutdown
+   was clean and took under a second, but logged `Permission denied` on
+   `ib_buffer_pool.incomplete` and `Error on delete of './tc.log'`. tmpfiles
+   declared the datadir `root:root 0700`, and a `d` entry re-applies its owner
+   to an existing directory on every switch — so each switch locked the running
+   MariaDB (uid 999) out of its datadir, and the entrypoint's chown on the next
+   start hid it unless a stop came first. #221 declares it `999:999` instead; a
+   longer stop timeout would not have helped. If it recurs anyway, check
+   `stat -c '%u:%g %a' /tank/appdata/grimmory-mariadb` (expect `999:999 700`)
+   before anything else.
+
+   ⟨The datadir listing as owned by `btrbk` is that same uid: the container's
+   `mysql` (999) landing on whichever host user holds 999 — these containers
+   share the host's uid namespace. Expected, and since #221 also what tmpfiles
+   declares.⟩
 7. [x] ⚠ **Verify BookBridge can actually reach Audiobookshelf** — it may not,
    and it is the whole point of running it. `READING-STACK.md` §4.6 has the two
    levers. Grimmory it reaches as `http://grimmory:6060` on the `proxy` network;
@@ -2068,3 +2081,69 @@ evaluates, so it goes green without them.
    deletes it and creates `Chaptarr`; that is expected. Then check Chaptarr
    still shows its indexers, and that audiobook search returns results (the
    3000/3030 categories).
+
+## #200 qBittorrent's WebUI API key from sops — owner steps after the switch
+
+qBittorrent's conf is reinstalled from the store on every start, so the key
+generated in the WebUI was wiped by the #198 switch, and homepage's widget
+went to `403`. `nixflix.nix` now writes `nixflix/qbittorrentApiKey` into the
+conf after each install. The full reasoning is in that PR.
+
+1. [ ] **Switch, then test the key**, keeping the secret out of argv:
+   ```sh
+   { printf 'Authorization: Bearer '; sudo cat /run/secrets/nixflix/qbittorrentApiKey; } | curl -sS -m5 -H @- -o /dev/null -w '%{http_code}\n' http://192.168.15.1:8282/api/v2/app/version
+   ```
+   `200` and a working homepage widget mean done. A `403` means the stored
+   value is not `qbt_` + 28 characters, which qBittorrent silently ignores:
+   rotate the key in the WebUI, put the new value in sops, and switch again.
+2. [ ] **Chaptarr's qBittorrent client** (entered by hand, §18 step 11) also
+   failed after that switch. If it still fails once step 1 passes, it is not
+   using the key: set it to username `admin` and the
+   `nixflix/qbittorrentPassword` value, which survives restarts.
+3. [ ] ⚠ **Never rotate the key in the WebUI without updating sops.** The
+   next restart puts the sops value back.
+
+## #206 Radarr min score, *arr ntfy, seed limits, fork bump — owner steps
+
+qBittorrent now has default share limits (ratio 3.0 or 14 days, whichever is
+first). They apply to every torrent without limits of its own, **including
+torrents already in the client**. One torrent indexer gets per-torrent "never"
+limits from Prowlarr, but only on grabs after this change: its existing torrents
+have no limits of their own, so the defaults would stop them too, and the *arrs
+would then remove them. Step 2 exempts them first.
+
+1. [ ] **Before merging: merge zjones-xyz/nixflix-exp#5** with a merge commit
+   or fast-forward, never a squash, so the pinned commit stays on the fork's
+   `main`.
+2. [ ] **Before the switch: exempt the seed-forever indexer's existing
+   torrents.** On galactica, with `HOST` set to part of that tracker's
+   announce hostname (which tracker it is: the fork's `galactica/indexers.nix`):
+   ```sh
+   HOST=…   # part of the tracker's announce hostname
+   Q=http://192.168.15.1:8282; C=$(mktemp)
+   sudo cat /run/secrets/nixflix/qbittorrentPassword | curl -sS -c "$C" --data-urlencode username=admin --data-urlencode password@- $Q/api/v2/auth/login; echo
+   H=$(curl -sS -b "$C" $Q/api/v2/torrents/info | jq -r --arg h "$HOST" '[.[] | select(.tracker | contains($h)) | .hash] | join("|")')
+   echo "$H" | tr '|' '\n' | grep -c .   # how many matched
+   curl -sS -b "$C" --data "hashes=$H&ratioLimit=-1&seedingTimeLimit=-1&inactiveSeedingTimeLimit=-1&shareLimitAction=Default" $Q/api/v2/torrents/setShareLimits; echo
+   rm -f "$C"
+   ```
+   ⚠ `tracker` is empty for a torrent that has not reached its tracker yet;
+   check the count against the client's tracker filter.
+3. [ ] **Expect a cleanup on the first switch.** Every other torrent already
+   past ratio 3.0 or 14 days stops at once, and the *arrs remove it and its
+   download copy. Library copies are hardlinks and stay.
+4. [ ] **After the switch, ntfy.** Each `*-notifications` unit should show the
+   ntfy entry created:
+   ```sh
+   journalctl -b --since -15min -u sonarr-notifications -u sonarr-anime-notifications -u radarr-notifications -u lidarr-notifications | grep -i -E 'ntfy|error'
+   ```
+   ⚠ The *arrs send a test message before saving. If the server refuses
+   anonymous publishing to `nixflix`, these units fail: give the topic a
+   token, put it in sops and set `notif.ntfy.accessToken`.
+5. [ ] **Seed limits.** In Prowlarr → Indexers, the torrent indexer shows the
+   new seed ratio and seed time; each *arr's copy matches after the next app
+   sync. In qBittorrent, Options → BitTorrent → Seeding Limits shows 3.0 and
+   20160 minutes.
+6. [ ] **Recyclarr.** After its next sync, Radarr's SQP-1 profile has a minimum
+   custom-format score of 180. Too much junk getting through → set it to 1000
+   in `nixflix.nix`.

@@ -42,7 +42,7 @@ in
     ./karakeep.nix
     ./paperless.nix
     ./syncthing.nix
-    ./partdb.nix
+    # ./partdb.nix # off until a PHP-patched image ships: CVE-2026-109618/-109619
     ./homebox.nix
     ./spoolman.nix
     ./memos.nix
@@ -140,6 +140,12 @@ in
     {
       domain = "hopper.internal";
       answer = "192.168.8.10";
+    }
+
+    # hamilton (paused; name and address reserved, fleet/hosts.nix)
+    {
+      domain = "hamilton.internal";
+      answer = "192.168.8.11";
     }
 
     # pegasus

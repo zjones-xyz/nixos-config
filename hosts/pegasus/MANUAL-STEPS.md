@@ -735,23 +735,27 @@ in the other sessions. Both halves want confirming on real hardware — see
 
 ## 24. DMS `qt.sh` patch — confirm, then file upstream
 
-`modules/nixos/desktop-niri.nix` patches two bugs in DMS's
-`scripts/qt.sh` at build time (full reasoning in `DECISIONS.md`). Both are
+`modules/nixos/desktop-niri.nix` patched two bugs in DMS's
+`scripts/qt.sh` at build time (full reasoning in `DECISIONS.md`). Both were
 confirmed on the hardware: the palette renders in Qt apps, and it survives
 a full logout/login (2026-09-08) — DMS regenerates its matugen output at
-session start and leaves `color_scheme_path` alone. Neither bug is
-reported upstream; only the filing below is left.
+session start and leaves `color_scheme_path` alone. Upstream fixed the
+literal-`\n` bug itself in Dux 2.0 (its #3457), so since #214 only the
+`color_scheme_path` substitution remains. That one is still unreported
+upstream; only the filing below is left.
 
 1. [x] After the next switch, press **apply colours to Qt** and check that
    `~/.config/qt6ct/qt6ct.conf` and `~/.config/qt5ct/qt5ct.conf` each point
    `color_scheme_path` at their *own* `colors/matugen.conf`.
 2. [x] Open a Qt app and confirm the matugen palette actually renders. This
    is the step that has never once passed on this host.
-3. [ ] File the upstream issue against `AvengeMedia/DankMaterialShell` —
-   draft ready at `~/dms-qt-issue-draft.md`, unsent. Covers both bugs.
+3. [ ] File the upstream issue against `duxlabs-dev/dux-shell` (formerly
+   `AvengeMedia/DankMaterialShell`) — draft at `~/dms-qt-issue-draft.md`,
+   unsent. Trim it to the `color_scheme_path` bug first: upstream fixed the
+   literal-`\n` one itself in 2.0 (its issue #3457).
 4. [ ] Once upstream fixes it, delete the `package` override in
    `desktop-niri.nix`. It is `--replace-fail`-anchored, so a rebuild will
-   fail loudly rather than silently no-op if upstream edits those lines
+   fail loudly rather than silently no-op if upstream edits that line
    first — that failure is the signal to remove the shim, not to repair it.
    Issue #110 records the exact failure text and the three cases it can be.
 
@@ -778,8 +782,8 @@ named workspace is homed there.
    back to the left monitor rather than staying on whichever monitor adopted
    it — that is the named-workspace behaviour the whole design leans on.
 5. [ ] Optional, cosmetic: DMS shows workspace *names* only with Settings →
-   Workspaces → "Workspace Names" on (off in the checked-in
-   `dms-settings.json`), or by giving `Mail` an icon under "Named Workspace
+   Workspaces → "Workspace Names" on (off in the `dux-state`
+   checkpoint), or by giving `Mail` an icon under "Named Workspace
    Icons" — that card only appears once niri reports a named workspace. If
    either is turned on, capture it with `dms-settings-snapshot`.
 
@@ -995,3 +999,144 @@ Rationale: DECISIONS.md, "Exposed apps on the fast lane".
 4. [ ] Switch pegasus (`npullnrs`), then open Vivaldi, Chrome, Discord,
        Slack, Signal and Zoom. A newer app over the system's NVIDIA userspace
        is the first suspect if one fails to render.
+
+## #214 Dux Shell 2.0 — verify after the first switch
+
+The first launch of Dux 2.0 moves `DankMaterialShell/` to `dms/` under
+config, state, cache and data. If a file differs between the two, the merge
+is only partial and nothing but the journal says so. The `dms` unit also
+becomes `Type=notify`. Reasoning in `DECISIONS.md` (DankMaterialShell → Dux
+Shell entry).
+
+1. [x] Switch, then log out and back into niri. Bar, wallpaper (per monitor,
+   light/dark) and pinned apps should look as they did before.
+2. [x] `ls -la ~/.config ~/.local/state ~/.cache ~/.local/share | grep -i -e dms -e DankMaterialShell`.
+   Each `DankMaterialShell` should be a symlink to `dms`. A real
+   `DankMaterialShell` dir next to `dms/` means the merge stopped partway.
+   Compare the two, keep the right files in `dms/`, then remove the legacy
+   dir and run `dms` once so it can create the symlink.
+3. [x] `journalctl --user -u dms -b | grep -i -e migrat -e 'dms dir'` shows no
+   migration warnings, and `systemctl --user status dms` shows it active
+   (it should not be stuck in "activating" now that it is `Type=notify`).
+4. [x] The four plugins still load: `dankLauncherKeys`, `dcalUpcoming`,
+   `dmsThemeSync`, `qcalCalendar`. Dux 2.0 keeps compatibility shims for
+   the old `Dank*` widget names but logs a deprecation error for each, so
+   `journalctl --user -u dms -b | grep -i deprecat` shows which plugins
+   are on borrowed time.
+5. [x] `dms-settings-diff all` shows no unexpected drift against the
+   checkpoints.
+6. [x] Press **apply colours to Qt** and confirm a Qt app still renders the
+   matugen palette (§24.1–2).
+
+Dux Files arrives in the same switch (`modules/nixos/dux-files.nix`):
+
+7. [x] `systemctl --user status dfiles` is active, and `dfiles show` brings
+   up a window at once. `dfiles ipc devices.list` lists the drives (udisks2)
+   and `dfiles ipc network.mounts` answers without an error (gvfs).
+8. [x] From a Dux Files window, double-click a text file and a PDF, and use
+   "Open terminal here". All three must launch. This is the check for the
+   daemon's PATH (DECISIONS.md, Dux Files entry).
+9. [x] `xdg-mime query default inode/directory` prints
+   `dev.duxlabs.files.desktop`, and `xdg-mime query default application/zip`
+   prints `org.kde.ark.desktop`.
+10. [x] "Show in folder" goes to Dux Files: from Vivaldi's downloads list, or
+    `dfiles ipc system.fileManager.get` reports it owns the name. If it
+    reports queued behind Nautilus, check for a leftover Nautilus process
+    from before the switch and log out and back in.
+11. [x] An open/save dialog (Ctrl+O in any GTK app) is still Nautilus's and
+    still works. The portal was deliberately left alone.
+
+All eleven verified on pegasus after the first switch (2026-10-21): both
+dirs migrated cleanly to symlinks, no migration warnings, `dms.service`
+active as `Type=notify`. For step 4, `dcalUpcoming` and `dmsThemeSync`
+still use `DankIcon`/`DankListView` in their bar widgets, and
+`dankLauncherKeys` only in its settings page; `qcalCalendar` is clean.
+They work through the shims for now. The step 5 diff was 2.0's settings
+rewrite (`configVersion` 16 → 42) plus checkpoint drift from before the
+upgrade; nothing was lost.
+
+12. [x] `dms-settings-snapshot all` and commit the refreshed
+    `hosts/pegasus/dms-*.json`, so a rebuilt host is seeded with 2.0-format
+    settings.
+13. [ ] Move `dcalUpcoming` and `dmsThemeSync` (and `dankLauncherKeys`'s
+    settings page) to `qs.DCommon.Widgets` and the `D*` names
+    (`DankIcon` → `DIcon`, `DankListView` → `DListView`) before upstream
+    removes the shims.
+
+## #226 Dux checkpoints in private `dux-state` — fresh-host bootstrap
+
+The current pegasus needs nothing: `~/dux-state` is cloned, and its first
+commit is the live state as of 2026-10-25. These steps are for a
+rebuild-from-scratch.
+
+1. [ ] Clone the private repo before Dux first starts. Home Manager's
+   activation (`home-manager-z.service`) runs at boot, before any login,
+   so on a fresh install: log in on a TTY, clone, then re-run the seed with
+   `sudo systemctl restart home-manager-z.service`, all before the first
+   graphical login. `gh` may not be installed yet; either
+   `nix shell nixpkgs#gh -c sh -c 'gh auth login && gh repo clone zjones-xyz/dux-state ~/dux-state'`
+   or, with an SSH key GitHub knows,
+   `git clone git@github.com:zjones-xyz/dux-state.git ~/dux-state`.
+   If Dux started first, step 2's fallback applies.
+2. [ ] After the switch, Dux comes up with the checkpointed bar, theme,
+   wallpaper and pinned apps rather than its defaults. If it doesn't, check
+   that `~/dux-state/hosts/pegasus/*.json` exist. The seed only fills in
+   files that are missing, so remove the live ones (or use
+   `FORCE=1 dms-settings-restore all`) and then
+   `systemctl --user restart dms.service`.
+
+## #225 Monitor Speakers (L/R) — first switch and degradation tests
+
+A switch doesn't restart the user's audio daemons. Steps 2–3 interrupt
+playback for a second or two.
+
+1. [ ] `sudo nixos-rebuild switch --flake .#pegasus`
+2. [ ] `systemctl --user restart pipewire pipewire-pulse wireplumber`
+3. [ ] `wpctl status` lists a sink per monitor under Sinks (AD104 … HDMI,
+   HDMI 2, HDMI 3, HDMI 4). The three Monitor Speakers outputs are under
+   **Filters**, by node name: `monitor_speakers_lr`, `_lr_fill` and `_lcr`,
+   each followed by one `output.…` stream per monitor it feeds (two, three,
+   three).
+   `pactl list cards | grep 'Active Profile'` shows `output:hdmi-all` for
+   the AD104. If it shows a single-HDMI profile instead, a stored profile is
+   overriding it (DECISIONS.md, monitor speakers). Remove the AD104's line
+   from `~/.local/state/wireplumber/default-profile`, then
+   `systemctl --user restart wireplumber`.
+4. [ ] Pick **Monitor Speakers (L/R)** in Dux's output menu.
+   `pw-play` a left/right test file, or use `speaker-test -D pipewire -c 2 -t wav`.
+   "Front Left" plays from both speakers of the left Dell only, and
+   "Front Right" from the right Dell only.
+5. [ ] Turn the **left** Dell off at its power button, with audio playing.
+   The right Dell keeps playing. Turn it back on, and the left resumes
+   within a few seconds with nothing touched.
+6. [ ] Repeat step 5 for the **right** Dell.
+7. [ ] Repeat steps 5–6 with an input switch instead of power-off.
+8. [ ] Turn both Dells off, then turn them on in the *opposite* order
+   (right first). Check that left/right didn't swap. If either side stays
+   silent or the sides are swapped, run
+   `systemctl --user restart wireplumber` and tell Claude. That is the
+   known gap in DECISIONS.md, and it would justify the re-matching hook.
+9. [ ] Centre trial (after steps 1–2). Match the LG output's volume to
+   the Dells'. Slots move, so find the LG by
+   name, not by "HDMI n":
+   `pw-dump | jq '.[] | select(.info.props["node.nick"]=="LG HDR 4K") | .id'`
+   → `wpctl set-volume <id> 0.79`.
+10. [ ] Compare **Monitor Speakers (L/R + centre fill)** and
+    **Monitor Speakers (3.0 L/C/R)**, with both music and a 5.1 film in
+    Jellyfin. 3.0 is hidden in Dux (step 12). Unhide it under Settings →
+    Audio → Hidden, or select it with `wpctl set-default` and the id shown
+    beside `monitor_speakers_lcr` under Filters in `wpctl status`.
+    With 3.0, `speaker-test -D pipewire -c 3 -t wav` puts "Front Center" on
+    the LG alone. Also check a mono source, such as a call or
+    `speaker-test -D pipewire -c 1 -t wav`: it should play on all three
+    monitors, not only the LG.
+11. [x] Pick one. Both kept for now, for experimenting (2026-10-25). If 3.0
+    is ever dropped, the FC upmix goes with it.
+12. [x] Hide the four raw HDMI outputs in Dux Settings → Audio. Done
+    2026-10-25 through the UI. A hand edit to `session.json` before that
+    didn't take, because Dux doesn't reload the file. **3.0 L/C/R** was
+    hidden in the same pass, so Dux shows "Hidden (5)". Unhide it there if
+    that wasn't intended.
+13. [ ] After any change to the hidden list, run `dms-settings-snapshot`
+    and commit in `~/dux-state` (the private repo, #226), so a fresh seed
+    matches.

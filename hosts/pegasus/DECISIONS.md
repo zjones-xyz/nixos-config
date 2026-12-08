@@ -861,7 +861,9 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   set, worth knowing before committing.
   **No checkpoint committed yet** — `hosts/pegasus/dms-settings.json` only
   exists after `dms-settings-snapshot` is run on real hardware with a DMS
-  config worth keeping; nothing here fabricates one.
+  config worth keeping; nothing here fabricates one. *(Superseded: the
+  checkpoints were committed later and moved to private `dux-state` on
+  2026-10-25; see that entry.)*
   **Extended 2026-08-23** to also cover `plugin_settings.json` (per-plugin
   enabled flag + config — a second file DMS saves the same atomic way,
   separate from `settings.json`), and added a `diff` action (compares live
@@ -1160,7 +1162,9 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   before committing; this makes that look an informed one rather than one
   that depends on remembering. ⟨No checkpoint with real coordinates has been
   committed — `hosts/pegasus/dms-session.json` does not exist until someone
-  runs `snapshot` on the host.⟩
+  runs `snapshot` on the host.⟩ *(Corrected 2026-10-25: false. Three
+  2026-09-08 commits carry full-precision coordinates; see the `dux-state`
+  entry.)*
 - **`qt.platformTheme = "qt5ct"` set system-wide, accepting that it changes
   Qt theming in the Plasma and Dragonized sessions too, 2026-09-09.**
   DMS's "apply colours to Qt" button reported `failed to apply Qt colors`.
@@ -1263,6 +1267,12 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   renders in a Qt app was then confirmed too: qt6ct shows the matugen
   palette instead of stock Fusion grey. The feature has never worked on this
   host until now.
+  *Update 2026-10-21, Dux 2.0:* upstream fixed bug 2 on its own
+  (`49a639a3`, "qt: write real newlines…", upstream issue #3457, shipped in
+  v2.0.0), so its substitution stopped matching and was dropped — issue
+  #110's case 1, for that half only. Bug 1 is unchanged in 2.0: `qt.sh` still
+  hardcodes `DankMatugen.colors`, while matugen still writes the correct
+  `qt{5,6}ct/colors/matugen.conf`. That substitution stays.
 - **Plasma and COSMIC to be removed, deferred 2026-09-09 — and `desktop-plasma.nix`
   is not the file to delete when that happens.** Neither session is in daily use
   since niri became `defaultSession` (2026-09-01) and both had degraded; the
@@ -1437,6 +1447,8 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   collide on option definitions; for a newer service binary use
   `services.<x>.package` instead. This is the common community layering
   (stable system, second nixpkgs for apps) rather than a pin per app.
+  **Widened 2026-10-23:** terminal apps too, on every host. The policy now
+  lives in `docs/NIXPKGS-APPS.md`; see also the herdr entry below.
   *What moved:* ferdium 7.2.3 (unchanged); bambu-studio 02.05.00.67 →
   02.08.00.50, `withNvidiaGLWorkaround` kept (verified: the installed
   derivation is the override's, not plain); orca-slicer 2.3.2 → 2.4.2 —
@@ -1587,9 +1599,11 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   *Packaging:* not in nixpkgs. The `hushmic-nix` input is the upstream
   author's own flake. It builds from source, which NixOS needs because the
   prebuilt binaries won't run there. Its nixpkgs follows `nixpkgs-apps`,
-  since it is a desktop app and its own CI builds against unstable. The flake
-  has a bot that bumps it daily; `flake.lock` pins the commit, so a bump only
-  lands through `nix flake update hushmic-nix`. Upstream's `package.nix` still
+  since it is a desktop app and its own CI builds against unstable. (This
+  makes it the lane's one exception: a system package and user service, not
+  Home Manager. See `docs/NIXPKGS-APPS.md`, Wiring.) The flake has a bot
+  that bumps it daily; `flake.lock` pins the commit, so a bump only lands
+  through `nix flake update hushmic-nix`. Upstream's `package.nix` still
   takes the `xorg` set, which unstable now deprecates. The module overrides
   that argument with the renamed attributes (`libx11`, …) to silence the eval
   warnings. The output path is unchanged. Drop the override once upstream
@@ -1632,6 +1646,8 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   and HushMic build against the same input. Budget that time at switch. A newer
   Signal, Slack or Discord can also upgrade its profile on first run, so
   rolling back past a bump may leave the app unable to open it.
+  Since herdr (entry below), each bump also changes every host's Home
+  Manager profile, so the bump PR is scoped `[all]`.
   *Why not nixpkgs master:* it has no Hydra cache and no channel testing. It
   would be days faster at best, at the cost of local builds and untested
   revisions. For Electron apps the vendor picks the bundled Chromium anyway,
@@ -1656,3 +1672,180 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
     added when the first trial happens). Trial only: no updates, no sandbox,
     usually unsigned. An app that stays gets a Nix package, or
     `appimageTools` wrapping the same file.
+- **DankMaterialShell → Dux Shell 2.0, 2026-10-21 (same project, renamed).**
+  Upstream rebranded to Dux Labs and moved to `duxlabs-dev/dux-shell`; the
+  flake input follows it. Nothing Nix-facing was renamed: the flake still
+  exports `nixosModules.dank-material-shell`, the option is still
+  `programs.dank-material-shell`, and the binary is still `dms`.
+  *Config dir:* `~/.config/DankMaterialShell` becomes `~/.config/dms` (and
+  likewise under state, cache and data). Dux does the move itself on first
+  launch (`core/internal/utils/dirs.go`, `MigrateLegacyDirs`): a rename plus
+  a symlink at the old path. If *both* dirs already exist, it merges what
+  doesn't collide into `dms/`. On a file that differs, the `dms/` copy wins,
+  the legacy copy is left behind, and the old path never becomes a symlink
+  (only a journal warning says so). So `seedDmsSettings` and `dms-settings.sh` pick `dms/` unless only
+  the legacy dir exists yet. Seeding `dms/` on the first switch, before Dux
+  has run, would create exactly that conflicting pair.
+  *Why not nixpkgs' `dms-shell`:* still 1.6.3 on nixpkgs master, and its
+  module is a different one (`programs.dms-shell`, whose own option set is
+  changing in 26.11 — see issue #213).
+  *Aqueous:* Dux 2.0 supports the Aqueous compositor in full. Trialling it
+  on this host waits for 26.11 (it needs wayland-protocols ≥ 1.49), tracked
+  in issue #213.
+- **Dux Files as the default file manager, 2026-10-22.** The Dux suite's
+  own file manager (`duxlabs-dev/dux-files`, `dfiles`), from its flake's
+  `nixosModules.dux-files` — the same pattern as Dux Shell. It builds with
+  `go_1_27`, which 26.05 already has. It handles `inode/directory` and
+  "show in folder" (`org.freedesktop.FileManager1`), and runs as a
+  session-long user service (`dfiles.service`) so windows open instantly.
+  Nemo, Nautilus and Thunar stay installed.
+  *FileManager1 is pinned per user, not left to the bus.* Nautilus and Dux
+  Files both ship an activation file for that name. dbus-broker keeps the
+  first one it reads, and the per-user profile (which holds Nautilus) is
+  read before the system service dirs. `$XDG_DATA_HOME/dbus-1/services` is
+  read before both (`standard_session_servicedirs`, which NixOS's
+  session.conf keeps), so home.nix places Dux Files' file there. A running
+  Nautilus that already owns the name still beats activation (dfiles queues
+  behind it); the session-start `dfiles.service` normally gets there first.
+  *Archives stay with Ark.* The Dux Files desktop entry also claims zip/tar/
+  7z/rar and friends, sorts ahead of Ark in `mimeinfo.cache`, and extracts
+  on open by default. home.nix pins those types to Ark.
+  *PATH:* upstream's module sets `path = [ quickshell ]`, which writes a PATH
+  that replaces the session's. The daemon launches every "open with" from
+  bare desktop-entry Execs, so dux-files.nix forces `path = [ ]`, as Dux
+  Shell's own module does for `dms.service`.
+  *Every session, not just niri.* The mime default, the FileManager1
+  override and `dfiles.service` (wanted by `graphical-session.target`) are
+  per-user, so Plasma and COSMIC get Dux Files for folders too, ahead of
+  Dolphin and cosmic-files. Accepted, since both sessions are slated for
+  removal (entry above).
+  *Open/save dialogs stay with Nautilus.* Dux Files' FileChooser portal is
+  installed with the package but not preferred: niri's `portals.conf`
+  picks gnome/gtk. Preferring it (`programs.dux-files.portal`) changes every
+  app's dialog at once, so it waits until the file manager has proven out.
+
+- **`pkgsApps` fleet-wide, for herdr, 2026-10-23** (policy now in
+  `docs/NIXPKGS-APPS.md`). herdr (terminal agent multiplexer) is not in
+  26.05 at all, only unstable (0.9.5), and belongs on every host — so
+  `pkgsApps` is now handed to every host's Home Manager (`appsForHm` in
+  `flake.nix`), not just pegasus's, and `modules/home/common.nix` installs
+  `pkgsApps.herdr`. The policy above is unchanged apart from scope:
+  apps only, never modules or services; a terminal app counts as an app.
+  The one exception is HushMic (entry above), whose lane-built package is
+  a system package run as a user service defined here.
+  *Cost:* every host now evaluates a second nixpkgs, and herdr's closure pulls
+  unstable's glibc and friends (~87 MiB on aarch64, more than the binary
+  itself) — paid even on the Pis. Cached on cache.nixos.org for
+  x86_64-linux, aarch64-linux and aarch64-darwin, so nothing builds locally.
+  The scheduled bump PR (`update-apps.yml`) is now `[all]` and says to switch
+  the whole fleet. Every `home.nix` importing `common.nix` needs `appsForHm`.
+  Once a release ships herdr, move it to plain `pkgs.herdr`.
+
+- **Dux checkpoints moved to the private `dux-state` repo, 2026-10-25** —
+  supersedes where the checkpoints live in the `dms-settings.sh` entries
+  above: `hosts/pegasus/dms-*.json` are gone from this public repo.
+  `scripts/dms-settings.sh` now writes
+  `~/dux-state/hosts/<host>/{settings,plugin-settings,session}.json`, a
+  clone of private `zjones-xyz/dux-state` (`DMS_CHECKPOINT_REPO`
+  overrides). `seedDmsSettings` reads from the same place.
+  *Why:* these files are whatever Dux's GUI chooses to write, and they
+  carry more than config. The near-miss that settled it was a
+  `session.json` snapshot carrying `builtInPluginState`, the Notepad's
+  full text, which was caught before commit. Location had already needed
+  rounding. Reviewing every snapshot for leaks is a control that fails the
+  one time it's skipped. A private repo means a miss stays under the
+  owner's control.
+  *No flake input.* Nothing in Nix reads the checkpoints. The script and
+  the activation seed both read them at runtime from `$HOME`, so the
+  private repo never enters evaluation, CI or other hosts.
+  *Scrubbing kept as defence in depth:* snapshot rounds latitude/longitude
+  and `weatherCoordinates` to one decimal (since #214; the earlier
+  surface-only approach is gone). It now also drops `builtInPluginState`,
+  and restore keeps the live copy of that key.
+  *Amends "session.json checkpointed too, wholesale rather than filtered"*
+  (2026-09-09): that entry rejected filtering because a faithful copy can't
+  drift. Dropping `builtInPluginState` is a filter. The cost is that Dux
+  merges that key into its built-in plugins' settings, so if a built-in
+  plugin ever keeps settings there, a rebuilt host won't get them back.
+  Today it holds only the Notepad's content.
+  *Public history is not clean.* Older commits of the three files remain
+  in this repo's history. Three from 2026-09-08 (`843d171`, `adf48eb`,
+  `854c3af`) predate rounding and carry a full-precision
+  latitude/longitude. Whether to rewrite history is an open call for the
+  owner. The Notepad text was never committed.
+  *Cost:* a rebuilt pegasus needs `~/dux-state` cloned before Dux first
+  starts, then the seed re-run, since Home Manager activates at boot before
+  any login (MANUAL-STEPS.md §#226). Without it, Dux starts on its
+  defaults, and nothing fails.
+
+- **Monitor speakers as one L/R sink, 2026-10-25** —
+  `hosts/pegasus/monitor-speakers.nix`. The left and right Dells
+  (S2722QC, S2721QS) both have speakers. "Monitor Speakers (L/R)" is a
+  PipeWire combine-stream sink that sends the left channel to both left-Dell
+  speakers and the right channel to both right-Dell speakers.
+  *Every monitor as its own sink.* The 4070's HDA controller offers each
+  HDMI/DP output as a separate, mutually exclusive profile, so only one
+  monitor could play at a time. A custom ACP profile set
+  (`/etc/alsa-card-profile/…/pegasus-hdmi-all.conf`) `.include`s the stock
+  `default.conf` and adds `output:hdmi-all`, which opens all four HDMI PCMs at
+  priority 10000. WirePlumber's find-best-profile then picks it on its own,
+  but only while no profile is stored for the card. A profile picked by hand
+  (Plasma's sound settings, pavucontrol) is saved in
+  `~/.local/state/wireplumber/default-profile`. WirePlumber's
+  find-stored-profile restores it before priority is ever considered, and
+  the combine sinks go silent. Recovery: MANUAL-STEPS §#225 step 3.
+  *One clock.* The four outputs share one controller clock, so the
+  channels can't drift apart.
+  *Matched by monitor name, not node.name.* The driver hands out PCM slots
+  to monitors dynamically. Right now the HDMI-attached QC is on `hdmi:0` and
+  the QS is on `hdmi:1`, which isn't connector order. Slots can move after
+  replugs or reboots, so the combine rules match `node.nick`, which comes
+  from the monitor's ELD when the sink is created.
+  *Degrading.* ACP marks a multi-port profile unavailable only when *all*
+  its ports are, so one Dell going dark leaves the profile and both sinks in
+  place. The other Dell keeps playing, and the dark one resumes when it
+  returns. If every monitor drops, WirePlumber falls back to another profile
+  and the combine streams go with the sinks. They come back when the
+  monitors do. The combine sink itself always exists, so a default set to it
+  never jumps elsewhere. niri's power-off-monitors (DPMS) doesn't drop ELD
+  on any of the three panels; tested live 2026-10-25.
+  *Hotplug churn:* every monitor power cycle now adds and removes more
+  audio nodes. The Quickshell crash recorded under "Dual-head bring-up,
+  2026-08-18" was triggered by exactly this kind of churn, so if Dux drops
+  out while a monitor is cycling, that is the likely cause. Recovery is the
+  same: `systemctl --user restart dms.service`.
+  *Keyed to the PCI address:* both the profile rule
+  (`alsa_card.pci-0000_2b_00.1`) and Dux's hidden list (`alsa_output.pci-
+  0000_2b_00.1.*`) name the 4070's audio function by PCI address. If the
+  card moves slots or the BIOS renumbers the bus, both stop matching with
+  no error: there's one HDMI sink again, and all four outputs show up in
+  Dux. Update both to the new address.
+  *Known gap:* `node.nick` is fixed when the sink is created. A Dell that was
+  off or disconnected when PipeWire started, or that came back on a
+  different slot, isn't matched until the sinks are recreated
+  (`systemctl --user restart wireplumber`). A WirePlumber hook re-matching on
+  route changes would close it if this happens in practice.
+  *Alt rejected:* `pro-audio`. It also exposes every PCM, but drops the ELD
+  names and jack detection the matching depends on.
+  *Centre on trial (2026-10-25).* The LG between them (32UN880-B, 2 × 5 W)
+  leaves a hole in the middle, so two variants sit beside the plain L/R sink
+  to compare by ear: **L/R + centre fill**, where the LG plays the ordinary
+  stereo mix, and **3.0 L/C/R**, where the LG plays FC only. Both stay for
+  now (owner's call, 2026-10-25). For stereo sources the 3.0 sink needs an FC to be
+  synthesised. audioconvert's built-in defaults are `upmix = none` and
+  `fc-cutoff = 0`; client.conf's `#channelmix.upmix = true` is a
+  commented-out example, not a live setting. So the module sets upmix
+  (`psd`, FC lowpassed at 12 kHz) in `stream.properties` for native and
+  Pulse clients. Upmixing happens in each app's stream, which is why the
+  setting can't be scoped to one sink. It only acts when a sink has channels
+  the source lacks: here that's the 3.0 sink, or an HDMI surround profile if
+  one is ever picked. Drop it if the 3.0 variant is ever removed.
+  *Raw HDMI sinks hidden in Dux.* The four per-monitor sinks must exist for
+  the combine streams, so they are hidden with Dux's own
+  `hiddenOutputDeviceNames`, not removed in PipeWire. Set this through Dux
+  Settings → Audio. Editing `session.json` by hand doesn't work: this build
+  doesn't reload the file on change, and its next save puts the old list
+  back. Fresh seeds get the list from the Dux checkpoints, which now live
+  in the private `dux-state` repo (#226).
+  Hiding is by `node.name`, so it covers all four slots. Their volumes stay
+  reachable through Dux Settings → Audio → Hidden, or through `wpctl`.
