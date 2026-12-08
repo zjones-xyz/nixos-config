@@ -122,7 +122,7 @@
           };
           askimoDesktop = nixpkgs.legacyPackages.x86_64-linux.callPackage ./pkgs/askimo.nix { };
           zenBrowser = zen-browser.packages.x86_64-linux.default;
-          operaBrowser = opera-flake.packages.x86_64-linux.opera.overrideAttrs (old: rec {
+          operaBrowser = opera-flake.packages.x86_64-linux.opera.overrideAttrs (_old: rec {
             version = "135.0.5973.133";
             src = nixpkgs.legacyPackages.x86_64-linux.fetchurl {
               url = "https://download3.operacdn.com/ftp/pub/opera/desktop/${version}/linux/opera-stable_${version}_amd64.deb";
