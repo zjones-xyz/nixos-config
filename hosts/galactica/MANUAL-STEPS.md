@@ -2182,6 +2182,7 @@ runs now post to `homelab-alerts` on `ntfy.monitor.zjones.dev`
    arrives, titled "test" and tagged `galactica`.
 4. [ ] `sudo systemctl start notify-failure@borgmatic.service.service` posts
    "borgmatic.service failed on galactica" with its journal tail.
+
 ## #262 Karakeep on Gemini — owner steps
 
 `karakeep.nix` reads `karakeep/geminiApiKey`. A missing key fails
