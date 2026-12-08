@@ -14,6 +14,9 @@
       # Scheduled optimise (below), not auto-optimise-store: the latter
       # hardlink-dedupes inside every build's critical path.
       auto-optimise-store = false;
+      # Default is 1 MiB per download: a busy host drains it too slowly, the
+      # transfer stalls and the cache drops the connection. ×25 connections.
+      download-buffer-size = lib.mkDefault (32 * 1024 * 1024);
     };
     optimise = {
       automatic = true;
