@@ -34,7 +34,7 @@ jobs:
     # slot for the 360-minute default.
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Full history, so the docs-only check below can diff against the
           # base. The repo is small enough that this costs seconds.
@@ -89,7 +89,7 @@ jobs:
             echo "No dated comments in .nix files."
           fi
 
-      - uses: cachix/install-nix-action@v27
+      - uses: cachix/install-nix-action@v32
         with:
           # galactica's nixflix input is the private zjones-xyz/nixflix-exp.
           # Read-only fine-grained PAT; when it expires, every eval fails to

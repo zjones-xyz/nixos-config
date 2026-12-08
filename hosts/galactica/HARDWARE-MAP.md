@@ -80,7 +80,7 @@ serial-derived and stable.
 | `h-X4WE` | HGST HUH721212ALE601 12 TB | `*X4WE` | `ata-HUH721212ALE601_*X4WE` | `sdg` | ✖ **replaced by `h-YWAH` 2026-10-11** — failing (below); LUKS-erased, pulled, RMA to seller (`MANUAL-STEPS.md` §21) |
 | `h-YWAH` | HPE MB012000GWDFE (= HUH721212ALE604) 12 TB | `*YWAH` | `ata-MB012000GWDFE_*YWAH` | — | `tank` RAIDZ1 member since 2026-10-11, cage A bay `A4`. Used, SMART hours reset; HPE firmware has no 197, so its early warning is `smartctl -l devstat`, scrubs and self-tests |
 | `h-T97E` | HGST HUH721212ALE601 12 TB | `*T97E` | `ata-HUH721212ALE601_*T97E` | `sdi` | `tank` RAIDZ1 member |
-| `s-768C` | Crucial BX500 480 GB | `*768C` | `ata-CT480BX500SSD1_*768C` | `sdb` | `tank` special-vdev mirror member (on LSI) |
+| `s-768C` | Crucial BX500 480 GB | `*768C` | `ata-CT480BX500SSD1_*768C` | `sdb` | `tank` special-vdev mirror member (on LSI). ⚠ Attr 5 reads `000 FAILING_NOW` with raw 0, already so in `hardware-profile-2026-08-31.txt`: its spare pool (attr 180) reads 0, where `s-8162`'s reads 28. Every other counter is clean, so smartd ignores the flag and warns only if raw 5 moves (`configuration.nix`). First to come out when a 4th SSD arrives: `s-3296` (P210 512 GB, in the drawer since 2026-12-05) |
 | `s-8162` | Crucial BX500 480 GB | `*8162` | `ata-CT480BX500SSD1_*8162` | `sdf` | `tank` special-vdev mirror member (on LSI) |
 | `s-3255` | WD Blue SA510 500 GB | `*3255` | `ata-WD_Blue_SA510_2.5_500GB_*3255` | `sda` | `tank` special-vdev mirror member **+ `/boot` ESP** (recabled to onboard `ata1`) |
 | `s-3100` | Crucial MX100 512 GB | `*3100` | `ata-Crucial_CT512MX100SSD1_*3100` | `sdd` | ✖ **written off 2026-10-06** — failed on first write; pulled 2026-10-06 |
@@ -592,6 +592,21 @@ failing to link — which is the ASM1166's §1 signature. It was in a slot for t
 run and did not enumerate. See `PLATFORM.md` §6e; that result is confounded and
 is not yet a verdict on the card.
 
+### Slot connectors and the PSU — owner-stated 2026-11-24
+
+| Fact | Value | Status |
+|---|---|---|
+| Physical slot connectors | **All four x8** | Confirmed by the owner, and it agrees with the Supermicro manual |
+| Open-ended? | ⟨unchecked⟩ | **Open** — see §7 |
+| PSU | **420 W** | Wattage only. Make, model, 12 V rail rating and spare PCIe aux leads are ⟨unrecorded⟩ |
+
+⚠ **Whether a slot is open-ended decides whether a GPU can go in at all.**
+Nearly every GPU has a physical x16 connector. A closed x8 slot needs a riser
+or a card with a genuinely narrower edge. 420 W is already carrying the Xeon,
+eight 3.5" spinners, the SSDs and the LSI, so budget a slot-powered card
+(≤75 W) unless the spare aux leads are confirmed. This settles the "PSU headroom
+unrecorded" gap in `docs/LOCAL-INFERENCE.md` §5.
+
 ### ✅ The current cabling is already the bare-metal optimum — do not re-run it
 
 `ata1`/`ata2` are the C204's two **6 Gb/s** ports and `ata3`–`ata6` its four
@@ -652,6 +667,10 @@ convention — likely counting from the bracket end — and record it here.
 
 The BD-ROM moves to an **external USB3 enclosure** and does not return to SATA.
 That frees the SATA port the port budget above depends on, so it is not optional.
+
+Today it is still on SATA (owner-stated 2026-11-28; port unrecorded), and ARM
+rips from it there (`arm.nix`). The container finds the drive by itself, so the
+move to USB needs no config change, only a `docker-arm` restart after plugging in.
 
 ⚠ The C204 has no USB3 of its own — it exists on this machine only via the
 ASM1042 add-in card (`PLATFORM.md` §10). On an onboard port the enclosure runs at
@@ -742,6 +761,7 @@ drawer is, so the answer is currently no on both counts.
 | Port-to-bay mapping | Measure it — hotswap insertion + sysfs, see §3 | All cable labels |
 | Which two onboard ports are 6Gb/s | Board manual or silkscreen | Final disk placement |
 | ASM1166 port numbering convention | A decision, if cables run there | Any ASM1166 cable labels |
+| Are any PCIe slots open-ended? PSU make/model and spare aux leads | Eyes, case open | Any GPU purchase (§4) |
 
 The first three are readable from the running machine. The rest need the case
 open, and the natural moment is whichever service window does the recabling.
