@@ -39,9 +39,15 @@
     ./karakeep.nix
     ./paperless.nix
     ./syncthing.nix
-    ./partdb.nix
+    # ./partdb.nix # off until a PHP-patched image ships: CVE-2026-109618/-109619
     ./homebox.nix
     ./spoolman.nix
+    ./memos.nix
+    ./arm.nix
+    # The reading stack, split so the client and acquisition halves stay
+    # separately readable — READING-STACK.md is the spec for both.
+    ./reading-library.nix
+    ./reading-acquisition.nix
   ];
 
   networking.hostName = "galactica";
@@ -167,6 +173,11 @@
       domain = "*.monitor.zjones.dev";
       answer = "192.168.8.99";
     }
+    # 3D printing (hosts/memory-alpha/bambuddy.nix).
+    {
+      domain = "*.3dp.zjones.dev";
+      answer = "192.168.8.99";
+    }
     # jellyfin.zjones.dev: flat name, not *.memory-alpha.zjones.dev — Traefik
     # (modules/nixos/traefik.nix, on memory-alpha) already routes it with its
     # own single-name LE cert; this rewrite was the only missing piece.
@@ -239,6 +250,24 @@
       domain = "*.arr.zjones.dev";
       answer = "192.168.8.190";
     }
+    # read.* — the reading stack's own group in the same Traefik instance
+    # (READING-STACK.md §7), so its own wildcard rather than arr.*'s.
+    {
+      domain = "read.internal";
+      answer = "192.168.8.190";
+    }
+    {
+      domain = "*.read.internal";
+      answer = "192.168.8.190";
+    }
+    {
+      domain = "read.zjones.dev";
+      answer = "192.168.8.190";
+    }
+    {
+      domain = "*.read.zjones.dev";
+      answer = "192.168.8.190";
+    }
     # The two dashboards (hosts/galactica/homepages.nix) — flat names, own
     # Traefik router pair each, not under arr.* or galactica.*.
     {
@@ -262,9 +291,9 @@
       answer = "192.168.8.190";
     }
 
-    # Ferdium/Karakeep/Paperless-ngx/Syncthing — same flat-name shape as the
-    # dashboards above, own Traefik router pair each (ferdium.nix,
-    # karakeep.nix, paperless.nix, syncthing.nix).
+    # Ferdium/Karakeep/Paperless-ngx/Syncthing/Memos — same flat-name shape as
+    # the dashboards above, own Traefik router pair each (ferdium.nix,
+    # karakeep.nix, paperless.nix, syncthing.nix, memos.nix).
     {
       domain = "ferdium.internal";
       answer = "192.168.8.190";
@@ -295,6 +324,23 @@
     }
     {
       domain = "syncthing.zjones.dev";
+      answer = "192.168.8.190";
+    }
+    {
+      domain = "memos.internal";
+      answer = "192.168.8.190";
+    }
+    {
+      domain = "memos.zjones.dev";
+      answer = "192.168.8.190";
+    }
+    # ARM (arm.nix) — same flat-name shape, named for what it does.
+    {
+      domain = "autoripper.internal";
+      answer = "192.168.8.190";
+    }
+    {
+      domain = "autoripper.zjones.dev";
       answer = "192.168.8.190";
     }
 
@@ -382,8 +428,8 @@
     ++ map (n: "systemd-cryptsetup@${lib.replaceString "-" "\\x2d" n}.service") [
       "array-HJDH"
       "array-NS3Y"
-      "array-X4WE"
       "array-T97E"
+      "array-YWAH"
       "special-3255"
       "special-768C"
       "special-8162"
@@ -420,10 +466,11 @@
       array-NS3Y   UUID=d55d13e2-91b1-4bba-96da-2f25facee673 ${
         config.sops.secrets."luks/arrayKeyFile".path
       } luks,nofail
-      array-X4WE   UUID=78811230-8648-4b32-afcc-c93fbb99e927 ${
+      array-T97E   UUID=dbf28412-07e7-4b61-8afa-33c38bd6d1f6 ${
         config.sops.secrets."luks/arrayKeyFile".path
       } luks,nofail
-      array-T97E   UUID=dbf28412-07e7-4b61-8afa-33c38bd6d1f6 ${
+      # X4WE's replacement (MANUAL-STEPS.md §21). UUID set at luksFormat --uuid.
+      array-YWAH   UUID=8688b77c-28d9-49a1-a1c5-75210cdc2d7f ${
         config.sops.secrets."luks/arrayKeyFile".path
       } luks,nofail
       special-3255 UUID=016d6496-2bc1-456d-bdcc-21ca45436d5e ${
@@ -445,6 +492,13 @@
   # Container logs otherwise stay in /var/lib/docker on the NVMe, bypassing
   # the dedicated logs disk; journald routes them with everything else.
   virtualisation.docker.daemon.settings.log-driver = "journald";
+
+  # ⚠ Pinning Docker's *default* bridge subnet, not changing it — read live off
+  # `docker0` before writing it here. `reading-acquisition.nix` hardcodes this
+  # literal twice (tinyproxy's allow-list and the namespace's return route), and
+  # a default that silently moved would break both; this makes it true by
+  # construction rather than by luck.
+  virtualisation.docker.daemon.settings.bip = "172.17.0.1/16";
 
   # The fleet's 500M cap would waste the 48G logs partition. `mkAfter`, not
   # `mkForce`: journald.conf is last-key-wins, so this extends the fleet
@@ -552,6 +606,17 @@
 
   # smartd across the twelve-plus real disks; smart.nix ships the package.
   homelab.smart.monitor = true;
+  # Weekly short (Sun 03:00), monthly long (15th 03:00). The 15th keeps the
+  # ~20 h spinner long test clear of the scrub, which starts on the 1st and
+  # runs ~12 h. No stagger: the index counts every disk, SSDs included.
+  homelab.smart.selfTests = "(S/../../7/03|L/../15/./03)";
+  # s-768C has read attr 5 FAILING_NOW (raw 0, spare pool 180 = 0) since before
+  # the pool was built (HARDWARE-MAP.md). Ignore the stuck flag; warn when the
+  # raw remap count moves. Listed before DEVICESCAN, which then skips it.
+  services.smartd.devices = [{
+    device = "/dev/disk/by-id/ata-CT480BX500SSD1_2422E8B6768C";
+    options = "-i 5 -R 5!";
+  }];
 
   # Flipped after staging issuance was proven (which is what the flag is
   # for). Separate cert storage per CA, so this is freely reversible.

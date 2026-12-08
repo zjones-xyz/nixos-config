@@ -34,6 +34,11 @@
     # Exact invocations and the argument-parsing gotchas are in
     # hosts/galactica/PLATFORM.md §2.
     freeipmi
+    # nix-darwin has no programs.mosh module (that's NixOS-only, see
+    # hosts/pegasus/configuration.nix) — just the package here. macOS's own
+    # Application Firewall, not nix-darwin, would need a manual allow if it's
+    # ever turned on; it ships off by default and this fleet doesn't enable it.
+    mosh
     neovim
     nmap
     sl  # for lolz — steam locomotive when you fat-finger `ls`
@@ -80,6 +85,21 @@
   # zsh is the macOS default login shell; let Home Manager manage ~/.zshrc
   # (starship + direnv from common.nix hook into it automatically).
   programs.zsh.enable = true;
+
+  # ── Java: newest JDK nixpkgs ships (25, LTS) ───────────────────────────────
+  # Replaces asdf. programs.java so JAVA_HOME is set; a project that needs
+  # another JDK overrides it with a flake devShell + direnv `use flake`.
+  # macOS's /usr/libexec/java_home won't list it — point IDEs at $JAVA_HOME.
+  programs.java = {
+    enable = true;
+    package = pkgs.jdk25;
+  };
+
+  # ── Go toolchain ────────────────────────────────────────────────────────────
+  # Release nixpkgs, like Java above: a toolchain, not an app-lane app.
+  # `go install` lands in ~/go/bin, which HM's module doesn't put on PATH.
+  programs.go.enable = true;
+  home.sessionPath = [ "${config.home.homeDirectory}/go/bin" ];
 
   # sops' age identity for this Mac. Without this, sops falls back to probing
   # default locations (~/.ssh/id_ed25519, etc.) and fails to decrypt anything

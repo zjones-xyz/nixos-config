@@ -15,8 +15,8 @@ read-only discovery like this):
 
 | What | Confirmed value |
 |---|---|
-| NVMe root | `nvme-SPCC_M.2_PCIe_SSD_AA2300905N401KG00206` |
-| midden (formerly Unraid's `fastservices` pool) | `ata-SATA_SSD_19013024009545` |
+| NVMe root | `nvme-SPCC_M.2_PCIe_SSD_*0206` |
+| midden (formerly Unraid's `fastservices` pool) | `ata-SATA_SSD_*9545` |
 | Onboard NIC driver | `e1000e` |
 
 Both `disko.nix` and `configuration.nix` already have these baked in. Still
@@ -349,11 +349,12 @@ against the source, plus the Unraid flash+config insurance into
    ✅ 2026-09-02 — all seven (8.94 T) staged; `tank/media`/`tank/books` empty.
 2. [x] Retire sidepool *logically*: unmounted + all four LUKS mappers closed
    2026-09-02 — disks are inert (LUKS-closed, nothing references them).
-3. [ ] Pull sidepool's drives during the next in-case session (deliberately
+3. [x] Pull sidepool's drives during the next in-case session (deliberately
    deferred with other case cleanup: the dead MX100 wants pulling too, the
    WD Blue's cable label is stale post-recable, and HARDWARE-MAP §3/§7's
    cage/port enumeration needs eyes-in-the-case anyway). Disks return to
    the drawer after a cooling-off period.
+   ✅ 2026-10-06 — sidepool's four disks and the MX100 pulled.
    > **2026-09-03 — data-safety precondition met; the pull leaves nothing
    > behind.** sidepool was reopened one last time (read-only: `cryptsetup
    > open --readonly` ×4 + `mount -o ro,rescue=nologreplay`) and its `pools/`
@@ -887,7 +888,7 @@ disk for anything seeding, and slow). Do not "tidy up" by creating
 
 10. [ ] **One-time repair of the download tree's permissions.** Needed once,
    alongside the switch that carries the qBittorrent `UMask = "0002"` fix in
-   `nixflix.nix`. A umask only applies to newly created files, so the fix
+   `nixflix.nix` (since #197, upstream nixflix's own). A umask only applies to newly created files, so the fix
    covers new downloads and nothing already on disk.
 
    What went wrong: qBittorrent ran at the default 0022 and created every
@@ -938,12 +939,12 @@ disk for anything seeding, and slow). Do not "tidy up" by creating
       Manual Import screen, not here.
 
 11. [ ] **Bumping nixflix later is a deliberate, two-step move**, not a
-   `nix flake update`. The input is pinned to an exact upstream revision that
-   the fork's CI has cleared against 26.05. To move it: merge upstream into
-   `zjones-xyz/nixflix-exp`, let its CI go green against the 26.05 pin, then
-   set that same upstream rev here. A bare branch URL would let a routine
-   update pull an unrehearsed revision into the fleet, which is precisely
-   what the canary exists to prevent.
+   `nix flake update`. Since #197 the input is the `zjones-xyz/nixflix-exp`
+   fork itself, pinned to an exact revision its CI has cleared against 26.05.
+   To move it: merge upstream into the fork, let its CI go green, then set the
+   fork's merge commit here. `DECISIONS.md` §10 has the procedure. A bare
+   branch URL would let a routine update pull an unrehearsed revision into
+   the fleet, which is precisely what the canary exists to prevent.
 
 ### Anime
 
@@ -1091,7 +1092,8 @@ and the guest one is on the LAN. What remains — 4-8 below, the public
 checklist plus the two traps worth knowing before starting: the sops entry in
 step 5 must exist *before* the switch that references it (a missing key fails
 activation, not eval), and `guest.zjones.xyz` has a LAN rewrite but no Traefik
-router, so step 6 should be tested from on-network as well as off.
+router, so step 6 should be tested from on-network as well as off; step 6a
+adds that router.
 
 4. [ ] **Create the Pangolin Site.** Pangolin admin → Sites → create
    `galactica` (Newt connector). Copy the issued **id** and **secret**.
@@ -1108,6 +1110,18 @@ router, so step 6 should be tested from on-network as well as off.
    resolve; `localhost:<published port>` does, same as memory-alpha's
    Jellyfin resource). Keep whatever auth/SSO the old Tower resource had.
    Verify from off-LAN (phone on cellular).
+
+6a. [ ] **Add a `guest-xyz` Traefik router** (a `.nix` change, so a PR). In
+   `homepages.nix`, add a router for ``Host(`guest.zjones.xyz`)`` on
+   `websecure` with `tls.certResolver = "letsencrypt"`, pointing at
+   `guest-svc`, the same fix memory-alpha uses for `jellyfin.zjones.xyz`
+   (`jellyfin-xyz` in `modules/nixos/traefik.nix`). Without it, the LAN
+   split-horizon rewrite sends LAN clients to galactica, where no router
+   matches. The cert is a DNS-01 order in the `zjones.xyz` zone, so check
+   galactica's `cloudflare/apiToken` can edit DNS there before switching.
+   Keep it a separate router with no shared SANs, so a failed `.xyz` order
+   can't touch the `guest.zjones.dev` cert. Verify from a LAN client:
+   `curl -sI https://guest.zjones.xyz` returns the dashboard, not a 404.
 
 7. [ ] **Verify the guest links actually work from outside.** The guest
    dashboard currently lists only Jellyfin (`jellyfin.zjones.dev`) — confirm
@@ -1491,3 +1505,786 @@ middleware is the natural fix if that's ever wanted; not built.
    `homebox.png`, `spoolman.png` — confirm they render; walkxcode/
    dashboard-icons naming doesn't always match the project's own name
    exactly.
+
+---
+
+## 18. The reading stack — owner steps
+
+⚠ **§18, not §17**, and deliberately leaving a gap: PR #113 (galactica's idle
+power draw) has carried its own §17 since 2026-09-10, with five `PLATFORM.md`
+pointers into it. Renumbering here rather than there is the cheaper of the two,
+and a gap is harmless where a duplicate section number is not — that exact
+collision has already merged silently into this file twice, per #113's own notes.
+
+Written alongside `READING-STACK.md`; deployed in the order below.
+
+1. [x] ⚠ **Watch the first certificate issuance — all six services register in
+   one switch.** ⟨An earlier draft of this item said to land one service first.
+   That is not achievable as the change is shaped: both halves are imported
+   together and every service registers in `homelab.readUpstreams` at once. The
+   check below is the real safeguard.⟩
+
+   The `read.*` group requests **no certificate at all while it is empty**, so
+   the wildcard is issued the moment that switch lands — and
+   `homelab.letsencryptStaging = false` is already set here, so it goes straight
+   to **production**. There is no per-group staging dry-run: flipping the flag
+   would move the *media* stack's certs to staging storage too and warn on every
+   `*.arr.zjones.dev` name meanwhile.
+
+   The budget is shared: production allows 50 certificates per **registered
+   domain** per week, and `read.zjones.dev` and `arr.zjones.dev` are both
+   `zjones.dev` — the allowance §12 item 6 records spending **ten** of, when
+   `arr`'s un-deduped first switch issued per-subdomain certs ahead of the
+   wildcard. Watch it happen:
+
+   ```bash
+   journalctl -u traefik -f
+   ```
+
+   What good looks like: exactly one `Obtaining bundled SAN certificate` for
+   `read.zjones.dev` + `*.read.zjones.dev`, two DNS-01 challenges (the base name
+   and the wildcard each need their own TXT), and **no per-subdomain requests**.
+   All six `-dev` routers name an identical SAN set, so the dedup should hold —
+   the residual risk is the cold-start race, where routers start ACME orders
+   before the first covering cert is stored.
+
+   ⚠ **If it does race**, you spend up to six certificates rather than one and
+   the wildcard is stored regardless, so it is self-correcting rather than
+   fatal — but it eats shared budget, so check before doing anything else that
+   issues. Nothing to undo either way.
+
+   ✅ **Watched on the live host 2026-09-17: it did not race.** Exactly one
+   `Obtaining bundled SAN certificate` for `read.zjones.dev, *.read.zjones.dev`,
+   two DNS-01 challenges, no per-subdomain requests. One certificate spent, and
+   `acme.json` carries the wildcard.
+2. [ ] **Point the tailnet at AdGuard** — ⚠ possibly already done; check
+   before changing anything. A container on galactica resolved
+   `audiobookshelf.read.zjones.dev` to `192.168.8.190` through MagicDNS on
+   2026-09-17, and no public resolver can return a private address, so the
+   tailnet already reaches something that knows the rewrite.
+
+   If it turns out not to be set: Tailscale admin console → DNS → nameservers.
+   Without it none of the `.zjones.dev` names resolve off-LAN and the Tailscale
+   half of `READING-STACK.md` §7 does nothing. Not expressible in Nix, which is
+   why it is here.
+3. [x] **Create the datasets, before anything starts — including before the
+   first `nixos-rebuild switch`.** ⚠ Two things will occupy the mountpoint if the
+   dataset is not there first: Docker materialises a missing bind-mount source as
+   an empty root-owned directory, **and `systemd-tmpfiles` creates
+   `/tank/books/library/{ebooks,audiobooks,manga}` on every run** — those three
+   are declared in `reading-acquisition.nix`, so a switch is enough to do it.
+   ⚠ `tank/books` **already exists** — created 2026-09-02 during the array
+   build, empty, with `homelab:tier=protected` already set `local`. So its two
+   commands are no-ops; only the podcasts dataset and the subdirectories are new.
+   All of this needs `sudo`.
+   ```bash
+   sudo mkdir -p /tank/books/library /tank/books/bookdrop
+   # Podcasts are Re-acquirable, and tier is a dataset property — so NOT under
+   # tank/books, which would back up re-downloadable audio as Protected forever.
+   sudo zfs create tank/podcasts
+   sudo zfs set homelab:tier=re-acquirable tank/podcasts
+   ```
+   `/tank/books/staging` is deliberately absent here: `systemd-tmpfiles` creates
+   it at switch, owned by a user that does not exist yet.
+   `bookdrop` is a **sibling** of `library`, not inside it, so a half-imported
+   drop is never scanned as library content.
+
+   ✅ **Verified 2026-09-17**, after the switch: `tank/books` is `protected` and
+   `tank/podcasts` `re-acquirable`, and `library` carries its three
+   subdirectories with `staging` beside it as `shelfmark:media 0775`.
+4. [x] **Own the library tree, and check the two numbers first.** Group ownership
+   of what Grimmory writes comes from the **setgid bit**, not from a `GROUP_ID` —
+   there is no numeric `media` gid to hand it (`READING-STACK.md` §4.7).
+   ```bash
+   getent group media        # confirm it exists; note its number
+   id -u z                   # confirm 1000 before using it below
+   chown 1000:media /tank/books/library /tank/books/bookdrop
+   chmod 2775 /tank/books/library /tank/books/bookdrop
+   ```
+   ⚠⚠ **Read `READING-STACK.md` §4.7 before this step — it is blocking.** Two
+   nixflix modules `mkForce` the `media` group to an empty set, so it has **no
+   gid** and `z` is **not a member**, both of which affect the existing media
+   stack too. Until that is resolved the acquisition services cannot write to the
+   shared trees. Start by capturing the live state, which every option below
+   depends on:
+   ✅ **Read on the live host 2026-09-17:** `media:x:991:unpackerr` — gid **991**
+   (not nixflix's 169, which is why the resolver reads `getent` at unit-start
+   instead of trusting the constant), and `z` is **not a member**
+   (`uid=1000(z) gid=100(users)`). The uid is 1000 as assumed.
+   Superseded since: #222 pinned the gid to 991 and #228 removed the resolver,
+   so Grimmory now also gets `GROUP_ID=991` directly (`READING-STACK.md` §4.7).
+   ```bash
+   sudo chown 1000:media /tank/books/library /tank/books/bookdrop
+   sudo chmod 2775 /tank/books/library /tank/books/bookdrop
+   ```
+   ✅ **Verified 2026-09-17:** both are `1000:991` and `drwxrwsr-x` — the setgid
+   bit is really set, which is the half that carries group ownership.
+
+   ⚠ Still outstanding, and it affects the *existing* media stack rather than
+   this one: `users.users.z.extraGroups = [ "media" ];` so you can write the
+   media trees as yourself. One line, worth doing on its own — and the reason
+   `/tank/appdata/suwayomi` reads as `Permission denied` to you today.
+5. [x] **Create the five sops secrets** in `secrets/galactica.yaml`. ⚠ All must
+   exist *before* the switch or sops-nix fails it — the nixflix precedent.
+   - `reading/grimmoryDbPassword` — one value, rendered into both Grimmory's
+     `DATABASE_PASSWORD` and MariaDB's `MARIADB_PASSWORD`.
+   - `reading/grimmoryDbRootPassword` — also the account a borgmatic dump uses.
+   - `reading/bookbridgeSecretKey` — the Fernet key (§4.5: it must not be
+     generated into `/data`, beside the ciphertext it protects).
+   - `reading/bookbridgeWebSecretKey` — so sessions survive a restore.
+   - `reading/chaptarrApiKey` — ⚠ also the value to paste into Chaptarr's UI. If
+     Chaptarr generates its own instead, Prowlarr's application entry mismatches.
+   ✅ **Done 2026-09-17**, all five — the switch reaching activation at all is
+   the proof, since sops-nix fails it otherwise.
+
+   ⚠ MariaDB reads its two values **only while initialising an empty datadir**;
+   rotating either afterwards is an `ALTER USER` inside the database, not a
+   switch. And no template carries `restartUnits` (matching `homepages.nix` and
+   `nixflix.nix`), so rotating any of these needs a manual container restart.
+6. [x] **Expect Grimmory to fail once on first boot**, and do not chase it.
+   `oci-containers` has no equivalent of compose's `depends_on: service_healthy`,
+   so its first start races MariaDB initialising its datadir. The restart *is*
+   the wait loop (`RestartSec = 15`, paced so the start limit cannot make a slow
+   first boot fatal).
+
+   ⚠ **That wait loop did not cover the case it was written for, and the code
+   changed 2026-09-17.** `dependsOn` renders `Requires=` as well as `After=`,
+   and Requires *propagates stops* — so a flapping MariaDB cycled Grimmory at
+   systemd's own ~2s pace, ignoring `RestartSec` entirely and burning its start
+   limit in 13 seconds. Grimmory's journal showed only `status=143` (SIGTERM)
+   and `Dependency failed`, which reads like Grimmory's problem and is not.
+   MariaDB is now ordered with `after` alone, so its restarts no longer touch
+   Grimmory and the 15-second loop does the waiting it was meant to.
+
+   ⚠ **If MariaDB itself will not start, read its journal before touching
+   anything.** Seen once, after a container stop during a switch left its
+   transaction-coordinator log corrupt:
+
+   ```
+   [ERROR] Bad magic header in tc log
+   [ERROR] Crash recovery failed. … delete tc log and …
+   [ERROR] Can't init tc log
+   ```
+
+   InnoDB recovered cleanly on its own (`End of log at LSN=…`, rollback
+   segments active), so only `tc.log` was damaged and deleting it is MariaDB's
+   documented remedy — it is recreated on start, and with no prepared
+   transactions there is nothing to lose. Stop both units, `rm` it,
+   `systemctl reset-failed` both, start MariaDB, wait for `ready for
+   connections`, then start Grimmory. ⚠ Do **not** wipe the datadir for this:
+   `mariadb_upgrade_info` and `mysql/` predating the failure prove the
+   initialisation and the secrets were fine.
+
+   ✅ **Recovered 2026-09-17** exactly that way — `tc.log` deleted, MariaDB up,
+   Grimmory serving. **Recurred 2026-10-22** on the flake-update switch (#216),
+   recovered the same way 2026-10-23.
+
+   **Cause, found on the recurrence (#221):** nothing killed it. The shutdown
+   was clean and took under a second, but logged `Permission denied` on
+   `ib_buffer_pool.incomplete` and `Error on delete of './tc.log'`. tmpfiles
+   declared the datadir `root:root 0700`, and a `d` entry re-applies its owner
+   to an existing directory on every switch — so each switch locked the running
+   MariaDB (uid 999) out of its datadir, and the entrypoint's chown on the next
+   start hid it unless a stop came first. #221 declares it `999:999` instead; a
+   longer stop timeout would not have helped. If it recurs anyway, check
+   `stat -c '%u:%g %a' /tank/appdata/grimmory-mariadb` (expect `999:999 700`)
+   before anything else.
+
+   ⟨The datadir listing as owned by `btrbk` is that same uid: the container's
+   `mysql` (999) landing on whichever host user holds 999 — these containers
+   share the host's uid namespace. Expected, and since #221 also what tmpfiles
+   declares.⟩
+7. [x] ⚠ **Verify BookBridge can actually reach Audiobookshelf** — it may not,
+   and it is the whole point of running it. `READING-STACK.md` §4.6 has the two
+   levers. Grimmory it reaches as `http://grimmory:6060` on the `proxy` network;
+   Audiobookshelf is native on loopback, and a container cannot dial that.
+
+   ✅ **It can — verified 2026-09-17, and neither lever was needed.** `/ping`
+   answers `200` from inside the container. §4.6 now records why: this host's
+   `resolv.conf` is Tailscale's rather than a loopback nameserver, so Docker's
+   resolver had a legitimate upstream to forward to.
+8. [x] **Own `/tank/podcasts` — AFTER the switch, not before.** `zfs create`
+   leaves it `root:root 0755` and Audiobookshelf cannot write there. ⚠ But the
+   `audiobookshelf` user does not exist until the switch that declares the
+   service has run, so `chown audiobookshelf:media` before it fails with
+   `invalid user`. Switch first, then:
+   ```bash
+   sudo chown -R audiobookshelf:media /tank/podcasts
+   sudo chmod 2775 /tank/podcasts
+   ```
+   ✅ **Owned 2026-09-17:** `audiobookshelf:media`, `drwxrwsr-x`. Creating the
+   libraries in the UI is still to do — the module has no option for them.
+9. [x] ⚠ **Pin the Docker bridge subnet.** `reading-acquisition.nix` hardcodes
+   `172.17.0.0/16` — Docker's default — and two things depend on it being true
+   (tinyproxy's allow-list and the namespace's return route). Read the live value
+   (`ip -4 addr show docker0`), then pin it with
+   `virtualisation.docker.daemon.settings.bip` so the literal is true by
+   construction rather than by luck.
+
+   ✅ **Read live 2026-09-17: `172.17.0.1/16`** — the hardcoded literal was
+   already true, so the pin in `configuration.nix` changes nothing at runtime.
+   ⚠ It does rewrite `daemon.json`, so the switch that lands it **restarts
+   dockerd and bounces every container on the host**, the media stack included.
+   Land it when a blip is acceptable, not mid-import.
+10. [x] ⚠ **The acceptance test for the whole egress design** (§5a/§5c/§5d):
+    ```bash
+    docker exec shelfmark curl -s https://ifconfig.me   # must be the Proton exit
+    ip netns exec wg curl -s https://ifconfig.me        # the same address
+    curl -s https://ifconfig.me                         # the house IP
+    ```
+    If the first shows the house IP, the proxy is not carrying it. The failure
+    mode is fail-closed (with `HTTP_PROXY` set and the proxy unreachable
+    `requests` raises rather than going direct), so a *broken* proxy shows as
+    errors, not as a silent leak.
+
+    ✅ **Passed 2026-09-17.** Namespace and container share one Proton exit —
+    `212.104.215.98` (v4) and `2a02:6ea0:510c:6110::22` (v6) — against a house
+    IP of `24.16.37.249`.
+
+    ⚠ **Comparing the two needs care, and `-4` will not do it.** The container
+    answered over IPv6 while the namespace curl picked IPv4, so the first
+    comparison was across address families and proved nothing on its own. With
+    `HTTPS_PROXY` set, `curl -4` constrains the hop *to tinyproxy*, not
+    tinyproxy's onward connection — the proxy still resolves and chooses for
+    itself. Force the family at the far end instead: an A-only endpoint
+    (`https://api.ipify.org`) out of the container, and `curl -6` inside the
+    namespace.
+11. [x] **Add Chaptarr's download clients by hand**, at
+    `http://192.168.8.190:8080` (SABnzbd) and `http://192.168.15.1:8282`
+    (qBittorrent). ⚠ **Not `localhost`** — inside the container that is the
+    container. These two addresses are the likeliest thing to get wrong.
+
+    ✅ **Added 2026-09-17.** Which also means Chaptarr's own login exists, so
+    that much of item 12 is done too.
+12. [x] **First-run accounts**, none of which can come from Nix: Chaptarr's login
+    (its `AuthOptions` has no username/password env path at all), Shelfmark's
+    builtin-auth admin, and Grimmory's, Audiobookshelf's and BookBridge's first
+    users. ⚠ Do **not** set `Chaptarr__Auth__Method` to force Forms first — env
+    wins on every start and would lock you out of creating the account.
+
+    ✅ **Created 2026-09-21**, alongside Audiobookshelf's two libraries —
+    audiobooks (Book type) on the tree Grimmory also indexes, and podcasts
+    (Podcast type) on its own dataset. ⚠ BookBridge's own login is the one that
+    matters most despite being the smallest service: it holds credentials for
+    both libraries (§4.5), so a weak password there compromises everything else
+    in this stack.
+13. [x] **Verify Suwayomi's extension repo loaded.** The repo itself is now
+    declared in Nix (Keiyoushi), so there is nothing to add by hand — ⚠ and it
+    had to be declared: the module re-renders `server.conf` from the Nix
+    settings on **every start**, so a repo added in the WebUI is reverted at the
+    next restart, silently. The same is true of any other server setting changed
+    there. After the switch, Browse should list sources.
+
+    ⚠ **Second finding, once 2.3.2243 was running: the Extension stores page
+    was empty even though the URL was declared.** 2.3 renamed the setting to
+    `extensionStores`, and the server **rewrites `server.conf` itself** into its
+    reference format at runtime — dropping the deprecated `extensionRepos`
+    rather than migrating its value, so the URL simply vanished. Renamed in the
+    config, with an assertion so it cannot silently regress.
+
+    ⟨`webUIChannel = "BUNDLED"` was set at the same time but was **not** the
+    cause — UI and server were both 2.3. It closes a separate hole: the default
+    downloads the interface into the data dir and re-checks every 23 hours, so
+    the UI drifts from the pinned jar on its own.⟩
+
+    ✅ **Loaded 2026-09-17 — and found two stubs, which is the real finding.**
+    Browse showed `Outdated App` and `Update to Mihon 0.20.1+` and nothing else.
+    Not a filter: that is all `index.min.json` contains now. It sent item 17
+    from a preference to a blocker, and the package is pinned ahead of the
+    channel as a result.
+
+    ✅ **Closed 2026-09-18: Browse lists real sources.** It took all three
+    changes together — the 2.3.2243 pin, the `extensionStores` rename, and the
+    URL itself. Any one of them missing gives an empty list and no error, which
+    is why this took three passes to corner.
+
+14. [x] ⚠ **Test the Prowlarr → Chaptarr sync early** — §5b calls it the single
+    biggest risk here, with two open upstream bugs on the path. When registering
+    the application, **widen the synced categories to include `3000` and `3030`**
+    or audiobook search issues zero queries and reports "no results",
+    indistinguishable from an empty shelf. Hand-entered Newznab/Torznab indexers
+    in Chaptarr are the fallback if the sync will not come up.
+
+    ✅ **It works — torrent and usenet both, 2026-09-21.** The single biggest
+    risk in the spec, retired: neither Chaptarr bug on the sync path (#84, #131)
+    blocks it in practice, and the fallback was not needed.
+
+    ⚠ **Worth knowing for the next app, because it cost a debugging cycle:**
+    usenet indexers appeared not to sync while torrents did, which looked like a
+    protocol-specific defect. It was not. Chaptarr was simply not finished being
+    set up — its own quickstart checklist and, in particular, **root folders**
+    were still missing, and it cannot act on a synced indexer with nowhere to
+    put the result. Finish the app's own setup before diagnosing its integrations.
+15. [x] **Confirm the dashboard icons render**, as §15 item 7 did for the
+    last batch. All six come from selfh.st and every name was confirmed `200`
+    on the CDN first, so a miss here means the `sh-` resolution rather than a
+    wrong name — ⚠ note BookBridge's and Chaptarr's `.svg` do **not** exist, so
+    those two must keep their explicit `.png`.
+
+    ✅ **All six render, 2026-09-18.**
+16. [ ] **`CopyUsingHardlinks` is not declarable** — it lives in Chaptarr's
+    SQLite `Config` table, and env only reaches `config.xml`-level settings.
+    Leave it at its default (`true`, harmless across datasets: one `link()` that
+    fails `EXDEV` per import) or change it in the UI.
+17. [x] **Suwayomi 2.3.2243 — decided by item 13, and taken.** The question was
+    whether the update the UI advertises was cosmetic. It is not: on 2.1.1867
+    Keiyoushi yields **zero** usable extensions, so manga acquisition does not
+    work at all. The bump is the fix, not an upgrade, and it is now in
+    `reading-acquisition.nix` as an `overrideAttrs` on the channel's package.
+
+    ⚠ **What this costs, since it is real debt:** the package is pinned ahead of
+    nixpkgs, so a later channel bump stops applying until the override is
+    removed, and it skips the `nixosTests` nixpkgs runs against the version it
+    ships. Revisit when nixpkgs catches up — `nix eval` the channel's
+    `suwayomi-server.version` and drop the override once it is ≥ 2.3.2243.
+
+    ⚠ 2.3 also renamed `extensionRepos` → `extensionStores`. An unknown key is
+    ignored rather than rejected, so an assertion in `reading-acquisition.nix`
+    ties the key to the package version — otherwise dropping this override once
+    nixpkgs catches up would silently return manga to zero extensions.
+
+    Pre-flight done before pushing: every `server.conf` key this host sets
+    (`extensionRepos`, `downloadAsCbz`, `downloadsPath`, `basicAuthEnabled`,
+    `initialOpenInBrowserEnabled`) exists identically in both jars, so the
+    settings carry over; the overridden package builds and its wrapper resolves
+    to the 2.3.2243 jar.
+
+---
+
+## 19. Memos — owner steps before first switch
+
+`hosts/galactica/memos.nix` declares it as a container, same shape as §15's
+four: Traefik router pair, tsdproxy tailnet node. New appdata (no Unraid
+backup to restore — this is a fresh install, not a migration). No secret
+needed: upstream has no signing-key env var.
+
+Unlike §16's PartDB/HomeBox/Spoolman batch, `tank/appdata/memos` is promoted
+straight to its own ZFS dataset rather than staying a directory in the
+shared `tank/appdata` — same exception as ferdium/karakeep
+(`SHARES.md`, `BACKUP-BORG.md`), on the grounds that notes are a real loss.
+Must happen **before** the first switch, since `zfs create` on a path that
+already exists as a plain directory needs the directory empty/absent first.
+
+1. [ ] **Create and tag the dataset** — `zfs create tank/appdata/memos`,
+   then `zfs set homelab:tier=precious tank/appdata/memos` and
+   `zfs set org.torsion.borgmatic:backup=auto tank/appdata/memos`
+   (`BACKUP-BORG.md`'s Memos section has the exact commands).
+2. [ ] **First switch.** Confirm the container starts, `memos.internal` and
+   `memos.zjones.dev` both return the setup wizard, and the LE cert issues
+   cleanly.
+3. [ ] **Create the first (admin) account** through the setup wizard —
+   Memos' own first-run flow, not a Nix-declared credential.
+4. [ ] **Key expiry disabled on the new `memos` tsdproxy node** — same trap
+   as every prior batch.
+5. [ ] **Dashboard icon.** `Apps` group now references `memos.png` —
+   confirm it renders (dashboard-icons carries it as of this writing).
+6. [ ] **Confirm the dataset is picked up by borgmatic** — after the next
+   nightly run, check the BorgBase archive contents (or `borgmatic list`)
+   for `tank/appdata/memos`; the property-driven autoscan (`BACKUP-BORG.md`)
+   needs no config change, but worth verifying once rather than assuming.
+
+---
+
+## 20. Part-DB — promote to offsite backup (Precious tier)
+
+`SHARES.md` §5 had Part-DB sitting on the default `appdata` tier deliberately
+(parity only, no offsite) — the owner's call at the time, per §16. Revisited:
+same reasoning as ferdium/karakeep/memos applies (a real, non-reacquirable
+loss), so `tank/appdata/partdb` gets the same promotion.
+
+Unlike memos, this is **not** a fresh install — real, live data already sits
+in `/tank/appdata/partdb` as a plain directory inside the shared `tank/appdata`
+dataset, and the container is actively serving from it. `zfs create` refuses a
+path that already exists, so the directory has to move out of the way and back
+in, not just get created fresh. Do this **after** the tmpfiles-ownership fix
+(#150) has been switched and the container confirmed healthy again — cp -a
+below relies on the on-disk ownership already being correct (`33:33`), and
+migrating a currently-500ing service first just compounds the state to sort out.
+
+1. [x] **Stop the container** — `systemctl stop docker-partdb`.
+2. [x] **Move the existing directory aside** —
+   `mv /tank/appdata/partdb /tank/appdata/partdb.pre-dataset`.
+3. [x] **Create and tag the dataset** (mounts empty at the same path the
+   container already expects — `dataDir` in `partdb.nix` does not change):
+   ```
+   zfs create tank/appdata/partdb
+   zfs set homelab:tier=precious tank/appdata/partdb
+   zfs set org.torsion.borgmatic:backup=auto tank/appdata/partdb
+   ```
+4. [x] **Copy the data back in, preserving ownership** —
+   `cp -a /tank/appdata/partdb.pre-dataset/. /tank/appdata/partdb/`.
+5. [x] **Verify before deleting anything** — `diff -rq /tank/appdata/partdb.pre-dataset /tank/appdata/partdb`
+   should report no differences.
+6. [x] **Restart and confirm — done 2026-09-26.** `partdb.maker.zjones.dev`,
+   `partdb.maker.internal`, and the direct container port all confirmed 302;
+   dashboard dot confirmed green after a refresh.
+
+   ⚠ **One real, unrelated wrinkle hit along the way — since generalized to a
+   known tsdproxy bug, not specific to Part-DB.** The tsdproxy-managed
+   `partdb` tailnet node came up in Tailscale's `NoState` (its stored session
+   was gone) and got stuck retrying rather than auto-using its authkey
+   (`TSNET_FORCE_LOGIN=1` would force it, per tsnet's own log message). At
+   the time this looked fully explained by a stale, offline device from the
+   decommissioned Unraid host squatting on the `partdb` name/IP — deleting
+   it and restarting `tsdproxy` did fix `partdb`. But the *same afternoon*,
+   `home` (long-lived, no duplicate device, nothing Unraid-related) hit the
+   identical `NoState` after an unrelated `docker restart tsdproxy`, and
+   needed a second `docker restart tsdproxy` to recover — no admin-console
+   cleanup involved that time. That rules out "stale duplicate" as the root
+   cause; it's `modules/nixos/tsdproxy.nix`'s header comment now documents
+   this as an open upstream bug
+   (https://github.com/almeidapaulopt/tsdproxy/issues/496). **Recovery, in
+   order:** `docker restart tsdproxy` (may need a second try) → check the
+   admin console for a stale duplicate device on that name and delete it if
+   present → `docker restart tsdproxy` again.
+7. [ ] **Remove the pre-dataset copy** — `rm -rf /tank/appdata/partdb.pre-dataset`,
+   once fully comfortable it's no longer needed as a fallback.
+8. [ ] **Confirm the dataset is picked up by borgmatic** — same check as
+   memos' item 6, after the next nightly run.
+9. [x] **`SHARES.md` and `BACKUP-BORG.md` updated — done 2026-09-26**, same
+   shape as the ferdium/karakeep and memos entries.
+
+## 21. Replace `h-X4WE` — a failing `tank` member (opened 2026-10-02)
+
+Scrutiny flagged `h-X4WE` (serial `*X4WE`, mapper `array-X4WE`, Unraid's old
+Parity 1) **Failed** on 2026-10-01. Read with `smartctl` on 2026-10-02: **197
+Current_Pending_Sector 184**, **198 Offline_Uncorrectable 46** (Scrutiny showed
+23 the day before), 5 Reallocated 7, 10 Spin_Retry 0, 199 UDMA_CRC 0, helium
+100, overall health PASSED, 34,745 power-on hours. The SMART error log holds a
+single UNC from hour 24,414, unrelated. No self-test had run since hour 29,132;
+the fix for that is a smartd self-test schedule
+(`homelab.smart.selfTests`).
+
+The pool has not noticed. `tank` is ONLINE with zero READ/WRITE/CKSUM on every
+member, `zpool events` has no I/O or checksum events, the kernel log has no ATA
+errors for the week, and the monthly scrub that finished 2026-10-01 16:56
+repaired 0 B with 0 errors. The bad sectors sit where ZFS has not read, which
+is why the drive's offline scan found them rather than the scrub. The other
+three spinners read 0 on 5/197/198/199. So `tank` is fully redundant, and this
+is a replace-within-weeks disk, not an emergency.
+
+**Escalate** if 197 or 198 keep climbing fast, `zpool status` shows any READ or
+CKSUM on `array-X4WE`, or another spinner's 5/197/198 leaves zero. Escalating
+means copying the `reacquirable` media onto sidepool's disks *before* anything
+else, per §9's degraded-disk contingency (a `zfs send` target, never a pool
+member).
+
+1. [x] **Order the replacement.** ≥ 12 TB, CMR, ideally not this batch; no drawer
+   spare qualifies (§9). ✅ `h-YWAH`, an HPE-branded HC520 (`HARDWARE-MAP.md`),
+   in the case 2026-10-06; used (hours reset, ≈ 255 TB written), same capacity as X4WE.
+2. [x] **Watch X4WE in Scrutiny every few days** until the new disk is in.
+   ✅ Held at 5 = 14, 197 = 184, 198 = 70 through the resilver, with 0 READ
+   errors in `zpool status`.
+3. [x] **Burn the new disk in before it touches `tank`.** On the bare disk,
+   destructive: `sudo badblocks -wsv -b 4096 -t 0 /dev/disk/by-id/<new>`
+   (one write + read pass, about 1.5 days at 12 TB), then
+   `sudo smartctl -t long`. 5/197/198 must all still read 0.
+   ✅ YWAH 2026-10-08/09: badblocks 0 bad blocks (1d20h), long test completed
+   without error at hour 65; 5/196 and every devstat error counter 0.
+4. [x] **Find X4WE's bay in cage A by serial.** Cage A's port-to-bay mapping is
+   still open (`HARDWARE-MAP.md` §7). Fill that table while doing this.
+   ✅ 2026-10-11: bay `A4` (onboard `ata4`); cage A table filled in `HARDWARE-MAP.md` §3.
+5. [x] **Swap bays, powered off: YWAH into X4WE's cage-A bay, X4WE onto YWAH's
+   loose LSI lead.** Both stay connected, so `tank` keeps full redundancy; ZFS
+   finds members by mapper name, not port. At the initrd unlock prompt, before
+   the passphrase, `ls /dev/disk/by-id/` must show both `…_*YWAH` and
+   `…_*X4WE`. YWAH missing = cage A's backplane feeds 3.3 V to the
+   power-disable pin: power off, Kapton pins 1–3, retry. Nothing is degraded.
+   ✅ 2026-10-11. YWAH came up in `A4` (the backplane carries no 3.3 V). X4WE was
+   the one missing at initrd: on the loose lead it needed the power-disable
+   adapter cable too, so ALE601s honour the pin.
+6. [x] **LUKS it like the other members** (§9: whole-disk LUKS,
+   `luks/arrayKeyFile` in slot 0, the fleet recovery passphrase in slot 1).
+   Copy cipher and sector size from an existing member's `cryptsetup luksDump`
+   rather than trusting defaults. Open it as `array-<last 4 of serial>`.
+   ✅ 2026-10-11: `array-YWAH`, parameters copied from T97E, UUID preset with
+   `luksFormat --uuid`; `luksDump` showed slots 0 and 1.
+7. [x] **`[galactica]` PR: add the new member** — its crypttab line (new LUKS
+   UUID) and its `zfs-import-tank` ordering entry in `configuration.nix`.
+   Switch *before* step 8, so a reboot mid-resilver reopens both disks.
+   ✅ #170, switched 2026-10-11.
+8. [x] **`sudo zpool replace tank array-X4WE array-<last4>`**, then watch
+   `zpool status` until the resilver completes. X4WE detaches by itself at the
+   end. ✅ Started 2026-10-10 21:41; resilvered 4.32T in 18:53:42 with 0 errors,
+   finished 2026-10-11 16:34. `array-YWAH` is a plain raidz1 member.
+9. [x] **Follow-up PR: remove `array-X4WE`'s crypttab line and ordering
+   entry.** Switch, then cold-boot once to prove `tank` imports with the new
+   member. ✅ #179, switched 2026-10-11; the cold boot imported `tank` ONLINE
+   with all seven members and no errors.
+10. [ ] **Pull X4WE off the loose LSI lead** (the new disk is already in its
+    bay, step 5). Update `HARDWARE-MAP.md` §1 with the new row and ID, and
+    print its caddy label (`docs/DISK-LABELLING.md`).
+    Pulled and `HARDWARE-MAP.md` updated 2026-10-11; **the `h-YWAH` caddy label
+    is still to print.**
+11. [ ] **RMA X4WE to the seller.** Warranty claim approved 2026-10-09; RMA
+    number, address and terms are in `fleet-inventory`. Only after step 8's
+    resilver: `cryptsetup luksErase` (destroys the keyslots, which is enough
+    since everything on it is ciphertext), photograph the drive and its pins,
+    pack it padded in an anti-static bag, keep the tracking number. It does not
+    go in the drawer; whatever comes back is a new disk with its own ID.
+    `luksErase` done 2026-10-11, before the cold boot; photos, packing and
+    shipping remain.
+
+## #197 nixflix from the private fork — token, indexer secrets, first switch
+
+Background: `DECISIONS.md` §10. `prowlarr-indexers` deletes every indexer not
+declared, so the list now lives in `zjones-xyz/nixflix-exp`'s
+`galactica/indexers.nix`, and fetching that private input needs a token.
+Order matters: CI on #198 stays red until step 2. galactica cannot even build
+until step 3, because sops-nix checks the keys at build time. CI only
+evaluates, so it goes green without them.
+
+1. [x] **Create a fine-grained PAT.** Resource owner `zjones-xyz`, only
+   `nixflix-exp`, Repository permissions → Contents: read-only. Take the
+   longest expiry allowed and set a renewal reminder: when it lapses, every
+   eval fails to fetch the input with a 404 that looks like a bad pin.
+2. [x] **Add it to nixos-config as the Actions secret `NIXFLIX_EXP_TOKEN`**
+   (Settings → Secrets and variables → Actions), then re-run #198's CI.
+3. [x] **`sops secrets/galactica.yaml`:** add `nixflix/indexer1Key`,
+   `indexer2Key` and `indexer3Key` (which indexer each one is: the fork's
+   `galactica/indexers.nix`, deliberately not here), and
+   `nixflix/githubAccessToken` = the PAT from step 1.
+4. [x] **Merge the fork PR (zjones-xyz/nixflix-exp#3) once its CI is green,**
+   and repin `flake.nix` to the merge commit if it differs from the pin.
+5. [x] **Before the switch: record each *arr's Settings → Connect and
+   Settings → Metadata.** The nixflix merge brings two more reconcilers.
+   `lidarr-notifications` (on because Navidrome is) deletes every Lidarr
+   Connect entry except its own Subsonic one. The `*-metadata` units set
+   every metadata consumer nixflix doesn't declare to off, on every run. If
+   either screen has anything in use, declare it first (`nixflix.notif`,
+   `nixflix.<arr>.config.metadata`), or it is gone after the switch.
+   ✅ Checked before the first switch: none of Sonarr, Sonarr-anime, Radarr
+   or Lidarr had Connect or Metadata entries, so nothing to declare. (The
+   Bazarrs do, but they are `bazarr.nix`'s, not nixflix's, and untouched.)
+6. [x] **First switch, with the token passed by hand.** The `nix.conf`
+   include only exists after this switch renders it. Pass the token in the
+   environment of a root shell, not as `--option`: argv is readable by every
+   local user via `ps`, the environment only by its owner. ⚠ Type the lines
+   one at a time: pasted as a block, `sudo -i` swallows everything after it.
+   ```sh
+   sudo -i
+   read -rs T
+   NIX_CONFIG="access-tokens = github.com=$T" nixos-rebuild switch --flake /home/z/nixos-config#galactica; unset T
+   exit
+   ```
+   Every later switch is a plain `nrs`.
+
+   ✅ **Switched 2026-10-18**, with a short-lived read-only PAT standing in for
+   the sops one, which could not be decrypted elsewhere that night. Three
+   indexers were created; the fourth failed because Prowlarr refuses to save an
+   indexer it cannot reach, and the site timed out. Nothing was wrong with the
+   config: `systemctl restart prowlarr-indexers` a few minutes later created it.
+7. [ ] **Verify.** `journalctl -u prowlarr-indexers -b` shows each indexer
+   processed and no failure. Prowlarr lists all four in the declared priority
+   order, and Test All passes. Each *arr's Settings → Indexers shows them
+   again; if not, use Prowlarr's Settings → Apps → Sync App Indexers.
+
+   ✅ **Unit clean on the retry, 2026-10-18.** The UI half is still open.
+8. [ ] **Anything you had tuned per indexer is back at schema defaults**
+   (seed ratio, limits, categories, tags, including `flaresolverr`). Declare
+   those as extra attributes in `indexers.nix`, not in the UI. The unit
+   re-applies the declared config each time it runs, so a UI edit lasts until
+   the next boot, or the next switch that changes the unit.
+9. [ ] **Chaptarr's Prowlarr app is declared now** (`reading-acquisition.nix`).
+   It was hand-added in the UI (§18 step 14), so `prowlarr-applications` would
+   have deleted it at the next boot, as `prowlarr-indexers` did the indexers.
+   After the switch that lands it: `journalctl -u prowlarr-applications -b`
+   shows Chaptarr processed and no failure, and Settings → Apps lists five
+   apps, Chaptarr once. If the hand-made entry had another name, the unit
+   deletes it and creates `Chaptarr`; that is expected. Then check Chaptarr
+   still shows its indexers, and that audiobook search returns results (the
+   3000/3030 categories).
+
+## #200 qBittorrent's WebUI API key from sops — owner steps after the switch
+
+qBittorrent's conf is reinstalled from the store on every start, so the key
+generated in the WebUI was wiped by the #198 switch, and homepage's widget
+went to `403`. `nixflix.nix` now writes `nixflix/qbittorrentApiKey` into the
+conf after each install. The full reasoning is in that PR.
+
+1. [ ] **Switch, then test the key**, keeping the secret out of argv:
+   ```sh
+   { printf 'Authorization: Bearer '; sudo cat /run/secrets/nixflix/qbittorrentApiKey; } | curl -sS -m5 -H @- -o /dev/null -w '%{http_code}\n' http://192.168.15.1:8282/api/v2/app/version
+   ```
+   `200` and a working homepage widget mean done. A `403` means the stored
+   value is not `qbt_` + 28 characters, which qBittorrent silently ignores:
+   rotate the key in the WebUI, put the new value in sops, and switch again.
+2. [ ] **Chaptarr's qBittorrent client** (entered by hand, §18 step 11) also
+   failed after that switch. If it still fails once step 1 passes, it is not
+   using the key: set it to username `admin` and the
+   `nixflix/qbittorrentPassword` value, which survives restarts.
+3. [ ] ⚠ **Never rotate the key in the WebUI without updating sops.** The
+   next restart puts the sops value back.
+
+## #206 Radarr min score, *arr ntfy, seed limits, fork bump — owner steps
+
+qBittorrent now has default share limits (ratio 3.0 or 14 days, whichever is
+first). They apply to every torrent without limits of its own, **including
+torrents already in the client**. One torrent indexer gets per-torrent "never"
+limits from Prowlarr, but only on grabs after this change: its existing torrents
+have no limits of their own, so the defaults would stop them too, and the *arrs
+would then remove them. Step 2 exempts them first.
+
+1. [ ] **Before merging: merge zjones-xyz/nixflix-exp#5** with a merge commit
+   or fast-forward, never a squash, so the pinned commit stays on the fork's
+   `main`.
+2. [ ] **Before the switch: exempt the seed-forever indexer's existing
+   torrents.** On galactica, with `HOST` set to part of that tracker's
+   announce hostname (which tracker it is: the fork's `galactica/indexers.nix`):
+   ```sh
+   HOST=…   # part of the tracker's announce hostname
+   Q=http://192.168.15.1:8282; C=$(mktemp)
+   sudo cat /run/secrets/nixflix/qbittorrentPassword | curl -sS -c "$C" --data-urlencode username=admin --data-urlencode password@- $Q/api/v2/auth/login; echo
+   H=$(curl -sS -b "$C" $Q/api/v2/torrents/info | jq -r --arg h "$HOST" '[.[] | select(.tracker | contains($h)) | .hash] | join("|")')
+   echo "$H" | tr '|' '\n' | grep -c .   # how many matched
+   curl -sS -b "$C" --data "hashes=$H&ratioLimit=-1&seedingTimeLimit=-1&inactiveSeedingTimeLimit=-1&shareLimitAction=Default" $Q/api/v2/torrents/setShareLimits; echo
+   rm -f "$C"
+   ```
+   ⚠ `tracker` is empty for a torrent that has not reached its tracker yet;
+   check the count against the client's tracker filter.
+3. [ ] **Expect a cleanup on the first switch.** Every other torrent already
+   past ratio 3.0 or 14 days stops at once, and the *arrs remove it and its
+   download copy. Library copies are hardlinks and stay.
+4. [ ] **After the switch, ntfy.** Each `*-notifications` unit should show the
+   ntfy entry created:
+   ```sh
+   journalctl -b --since -15min -u sonarr-notifications -u sonarr-anime-notifications -u radarr-notifications -u lidarr-notifications | grep -i -E 'ntfy|error'
+   ```
+   ⚠ The *arrs send a test message before saving. If the server refuses
+   anonymous publishing to `nixflix`, these units fail: give the topic a
+   token, put it in sops and set `notif.ntfy.accessToken`.
+5. [ ] **Seed limits.** In Prowlarr → Indexers, the torrent indexer shows the
+   new seed ratio and seed time; each *arr's copy matches after the next app
+   sync. In qBittorrent, Options → BitTorrent → Seeding Limits shows 3.0 and
+   20160 minutes.
+6. [ ] **Recyclarr.** After its next sync, Radarr's SQP-1 profile has a minimum
+   custom-format score of 180. Too much junk getting through → set it to 1000
+   in `nixflix.nix`.
+
+## #262 Karakeep on Gemini — owner steps
+
+`karakeep.nix` reads `karakeep/geminiApiKey`. A missing key fails
+**activation**, so step 2 had to happen before the switch.
+
+Switched from the PR branch on 2026-11-12. That switch also failed five
+containers on missing Docker networks, which the weekly `docker system prune`
+had deleted; recovered by restarting the network oneshots. Not caused by this
+PR; the lasting fix is pending in #263.
+
+1. [x] **Get a Gemini API key** at <https://aistudio.google.com/apikey>
+   **and attach billing to its project.** On the free tier Google may use the
+   requests (bookmark text and images) to improve its products. Billing on
+   2026-11-12; the bookmarks saved before that went out under free-tier terms.
+   No spending cap is configured: set a budget alert in the project.
+2. [x] **Add it to sops** on galactica or serenity, the only hosts that can
+   decrypt `secrets/galactica.yaml`, under the existing `karakeep:` key:
+   ```sh
+   SOPS_AGE_KEY=$(sudo ssh-to-age -private-key -i /etc/ssh/ssh_host_ed25519_key) \
+     sops secrets/galactica.yaml
+   ```
+   ```yaml
+   karakeep:
+       geminiApiKey: <the key>
+   ```
+   Went to `main` as edd567e and was merged into the PR branch.
+3. [x] **Switch, then check tagging.** Add a bookmark; within a minute it
+   should carry AI tags. Verified 2026-11-12. If not:
+   ```sh
+   journalctl -u docker-karakeep-web --since -10min | grep -i -E 'inference|embedding|error'
+   ```
+   ⚠ A 404 naming the model means the model ID was retired: pick a current
+   Flash-Lite ID from <https://ai.google.dev/gemini-api/docs/models>.
+4. [ ] **Check embeddings separately.** Tags prove nothing about them:
+   tagging and embedding are separate jobs, so one can work while the other
+   fails. Look for successful embedding jobs and no errors, then try a
+   semantic search:
+   ```sh
+   journalctl -u docker-karakeep-web --since -1h | grep -i embedding
+   ```
+   Embeddings verified 2026-11-12: two new bookmarks generated and indexed
+   3072-dimension vectors, no errors. Still to do: a semantic search query.
+   ⚠ Karakeep drops semantic hits scoring under 0.75 in Meilisearch, so an
+   empty result can mean low scores rather than a broken index.
+   ⚠ Karakeep sends up to 8000 characters (`EMBEDDING_CONTEXT_LENGTH`),
+   close to gemini-embedding-001's input limit. If long pages fail, lower it.
+5. [ ] **Backfill old bookmarks.** Admin → Background jobs: regenerate AI
+   tags and re-run embeddings for all bookmarks. Roughly $0.001–0.004 per
+   bookmark at 2026-11 prices. ⚠ If the Unraid-era instance had AI tagging,
+   regenerating replaces those AI-attached tags with Gemini's; tags you added
+   by hand stay.
+
+Later, if needed:
+- **Rotating the key:** update `karakeep/geminiApiKey` in sops and switch,
+  then `sudo systemctl restart docker-karakeep-web`. The switch rewrites the
+  env file but does not restart the container.
+- **Long pages come back with no tags:** `gemini-3.5-flash-lite` reasons
+  before answering, and the reasoning counts against Karakeep's 2048-token
+  output cap. Set `OPENAI_REASONING_EFFORT = "low"` in `karakeep.nix`; it
+  also lowers cost.
+
+## #272 ARM (Automatic Ripping Machine) — owner steps before first switch
+
+`hosts/galactica/arm.nix` runs ARM as a privileged container at
+`autoripper.{internal,zjones.dev}`. Upstream supports only that shape: the
+container runs its own udev to notice a disc and mounts it itself. Both names
+are LAN-only: split-horizon rewrites, no Pangolin route, no tailnet node.
+State lives in a plain directory, `tank/appdata/arm`. Rips go to a new
+dataset, `tank/arm`. It takes the Unraid `arm` share's place, but not its
+tier: it is Regenerable (`SHARES.md` §5, owner's call 2026-11-28). Rips pass
+through on their way to the library and can be redone from the disc.
+
+The dataset has to exist **before** the first switch. Otherwise tmpfiles
+creates `/tank/arm` as a plain directory on tank's root dataset.
+
+1. [x] **Confirm the drive is visible.** `lsscsi` isn't installed; util-linux
+   covers it. `lsblk -S -o NAME,TYPE,TRAN,MODEL` should list the BD-ROM as
+   `sr0`, type `rom`, transport `sata`.
+   `ls -d /sys/class/scsi_generic/*/device/block/sr*` names its `sg` node.
+   ARM uses whatever the container sees at start, so no device path is
+   configured.
+   ✅ Checked 2026-11-28, after the switch: `sr0` answers on `sg2`.
+2. [x] **Create and tag the dataset:**
+   ```sh
+   sudo zfs create tank/arm
+   sudo zfs set homelab:tier=regenerable tank/arm
+   ```
+   No `org.torsion.borgmatic:backup` tag: nothing here goes offsite.
+3. [ ] **Old Unraid rips, if any were kept:** copy them into
+   `/tank/arm/media/completed/` (music into `/tank/arm/music/`) and chown to
+   `z:users`. Skip this if the share was never carried over.
+4. [x] **First switch.** Confirm `docker-arm` starts (`journalctl -u
+   docker-arm`; a UID/GID complaint there means a volume isn't owned by `z`),
+   that `autoripper.internal` and `autoripper.zjones.dev` serve the login page,
+   and that the LE cert issues.
+   ✅ 2026-11-28: container up, drive detected, login page served with a valid cert.
+5. [x] **Change the admin password.** Upstream ships `admin` / `password`.
+   Change it in ARM's UI on first login.
+6. [x] **OMDb key into sops — before the next switch.** `arm.nix` writes
+   `RIPMETHOD`, `SKIP_TRANSCODE`, `METADATA_PROVIDER` and `OMDB_API_KEY` into
+   `/tank/appdata/arm/config/arm.yaml` on every container start, so editing
+   those keys by hand doesn't stick. Every other key stays ARM's to edit in that
+   file. The API key comes from sops, and a key missing from
+   `secrets/galactica.yaml` fails activation:
+   1. [x] Get a free key at <https://www.omdbapi.com/apikey.aspx>.
+   2. [x] `sops secrets/galactica.yaml` and add it under `arm: omdbApiKey:`.
+   3. [x] Switch, then check `grep -E '^(RIPMETHOD|SKIP_TRANSCODE|METADATA_PROVIDER):' /tank/appdata/arm/config/arm.yaml`.
+   To change the key later, edit sops, switch, then
+   `sudo systemctl restart docker-arm`; a secret change alone doesn't restart it.
+   ✅ 2026-11-28: switched; the three keys read `mkv` / `true` / `omdb`.
+   `APPRISE` (ntfy) is still a hand edit: it points at
+   `/etc/arm/config/apprise.yaml`, whose `NTFY_*` keys take the topic and URL.
+7. [ ] **MakeMKV key.** ARM fetches the free beta key itself. If you've bought
+   one, put it in `MAKEMKV_PERMA_KEY`; that stops the beta-key refresh.
+8. [x] **Test rip.** Insert a DVD, then a Blu-ray. Each should appear as a job
+   in the UI within a minute and land in `/tank/arm/media/completed/`. If
+   nothing happens, `docker exec arm ls -l /dev/sr0 /dev/sg*` shows whether
+   the container sees the drive. ⚠ UHD discs need LibreDrive-capable firmware on the drive.
+   ✅ 2026-11-28: owner's test rip works.
+9. [ ] **Get rips into the library.** `completed/` is not a library path, so
+   nothing picks rips up automatically. Move them by hand into
+   `/tank/media_staging/jellyfin`, or use Radarr's manual import.
+   Later, owner's intent: open file access to `tank/arm` from other machines
+   (an NFS export or SMB share), so rips can be fetched without SSH. Not yet
+   scoped.
+10. [ ] **Dashboard.** Confirm the `ARM` entry in Media Management renders
+    (`sh-automatic-ripping-machine.png`) and its status dot is green.
