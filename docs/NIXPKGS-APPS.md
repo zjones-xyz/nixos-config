@@ -59,7 +59,8 @@ and `hosts/pegasus/configuration.nix` installs it as a system package so
 On pegasus, "slicers" includes open-bamboo-networking (OrcaSlicer's network
 plugin, `pkgsApps.callPackage`) and "chat apps" includes zoom-us. The
 pegasus entries in its `DECISIONS.md` ("Desktop apps from `nixpkgs-apps`",
-"Exposed apps on the fast lane", "HushMic as the noise-suppressed mic") list
+"Exposed apps on the fast lane", "HushMic as the noise-suppressed mic",
+"Discord overrides from #290") list
 the exact set and the overrides each one carries.
 
 ## Bumps
