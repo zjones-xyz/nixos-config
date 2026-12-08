@@ -153,3 +153,19 @@ the flake switch cannot reach itself.
 3. [ ] `sudo rm /opt/stacks && sudo rmdir /opt` (if otherwise empty) — the
    tmpfiles symlink outlives the rule that created it.
 4. [ ] `rm -rf /home/z/dockge` once satisfied nothing in it is wanted.
+
+## #232 jellyfin.zjones.xyz certificate — confirm the Cloudflare token
+
+The `jellyfin-xyz` router (`modules/nixos/traefik.nix`) gets its cert by
+DNS-01 in the `zjones.xyz` zone, a different Cloudflare zone from `zjones.dev`.
+That only works if `CF_DNS_API_TOKEN` (sops `cloudflare/apiToken`) is allowed
+to edit DNS in both zones. Widening it was recorded as an owner step but never
+confirmed.
+
+1. [ ] On memory-alpha, check that a cert was issued:
+   `sudo jq -r '.letsencrypt.Certificates[]?.domain.main' /home/z/traefik/letsencrypt/acme.json | grep zjones.xyz`.
+   If it prints `jellyfin.zjones.xyz`, the token already covers the zone: tick
+   this step and mark step 2 not needed.
+2. [ ] Otherwise: in Cloudflare, give the token `Zone:DNS:Edit` on
+   `zjones.xyz` too (the token value doesn't change, so sops needs nothing),
+   then `sudo systemctl restart traefik-docker` and repeat step 1.
