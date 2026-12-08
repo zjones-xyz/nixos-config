@@ -2,7 +2,7 @@
 
 let
   # No native NixOS module for Beszel, so run the hub + agent as Docker
-  # containers managed by a systemd unit — same shape as the dockge module.
+  # containers managed by a systemd unit — same shape as the traefik module.
   # The hub UI is exposed via Traefik labels on the proxy network; the agent
   # reports this host's metrics to the hub over the internal network.
   composeFile = pkgs.writeText "beszel-compose.yml" ''
@@ -48,9 +48,11 @@ in
 {
   sops.secrets."beszel/agentKey".owner = "z";
 
+  homelab.dockerNetworks.proxy.services = [ "beszel" ];
+
   systemd.services.beszel = {
     description = "Beszel monitoring (hub + agent)";
-    after = [ "network-online.target" "user@1000.service" "docker-proxy-network.service" "traefik-docker.service" ];
+    after = [ "network-online.target" "user@1000.service" "traefik-docker.service" ];
     wants = [ "network-online.target" "user@1000.service" ];
     wantedBy = [ "multi-user.target" ];
 
