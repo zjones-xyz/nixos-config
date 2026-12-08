@@ -1094,6 +1094,7 @@ not verified against the physical machine and its actual SSH/network setup:
    `nix.enable = false` (`hosts/serenity/configuration.nix`), so this repo
    can't set it declaratively. Configure it out-of-band, or just always run
    `colmena apply` from pegasus.
+
 ## #214 Dux Shell 2.0 — verify after the first switch
 
 The first launch of Dux 2.0 moves `DankMaterialShell/` to `dms/` under
