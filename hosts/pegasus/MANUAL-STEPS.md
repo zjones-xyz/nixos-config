@@ -658,6 +658,22 @@ sandbox, and nothing else on the system loses it. Trade-off:
 and encoding stream video fall back to the CPU. If that load is too high,
 revert the override and try step 2 below.
 
+**Update 2026-12-04 (#290): the mask now blocks only NVDEC, not all of
+`libnvcuvid`.** Discord 1.0.171 made the `linux-vulkan-capture` path the
+default, and it only asks niri for DMA-BUF frames when it finds an
+H.264-capable GPU. With NVENC gone it asked for shared memory only, which
+niri 26.04 never offers, so every share died at once (PipeWire: `no more
+input formats`). An empty stub isn't enough either: NVENC calls two private
+`libnvcuvid` symbols at runtime. So `home.nix` now binds a shim over the
+driver file. Its `cuvidCreateDecoder` and `cuvidGetDecoderCaps` return
+`CUDA_ERROR_NOT_SUPPORTED`, and every other symbol passes through to the real
+library, which is bound aside inside the shim's own store path. Verified in
+Discord's sandbox with ffmpeg: `h264_nvenc` encodes, while `h264_cuvid` and
+`-hwaccel cuda` decode are refused and software decode works. Keep OpenH264 on
+(Voice & Video → Advanced): it is the H.264 decoder left in Discord's sandbox.
+A 30+ minute share on 2026-12-04 with the shim in place left no new
+coredumps.
+
 **Some games freeze within the first minute or two if unfocused on start.**
 Matches the open bug https://github.com/Supreeeme/xwayland-satellite/issues/201 —
 X11 games under xwayland-satellite desync when unfocused and can freeze
@@ -682,13 +698,23 @@ game fits at all.
 
 To try, roughly cheapest-first:
 
-1. [ ] After the switch that masks `libnvcuvid`, fully quit and relaunch
-   Discord (tray → Quit; an already-running instance keeps the old sandbox).
-   During a call with a share running, confirm the mask took:
-   `grep -l nvcuvid /proc/$(pgrep -f 'Discord-wrapped --type=renderer' | head -1)/maps`
-   prints nothing. Then do a 30+ minute share and check
-   `coredumpctl list | grep -i discord` for new entries. Watch CPU while
-   sharing: encoding now runs on the CPU too.
+1. [ ] Confirm the shim is the `libnvcuvid` Discord loads. The 30+ minute
+   share is done (see the #290 update above); this check and the CPU watch
+   are what's left. After a switch, fully quit and relaunch Discord
+   (tray → Quit; an already-running instance keeps the old sandbox). During
+   a call with a share running, compare inodes, since the shim shows up
+   under the driver's own path: in
+   `f=$(readlink -f /run/opengl-driver/lib/libnvcuvid.so.1); p=$(pgrep -f 'Discord-wrapped --type=renderer' | head -1); grep -F "$f" /proc/$p/maps | awk '{print $5; exit}'; stat -c %i "$f"`
+   the two numbers differ, or the first is empty. Run it in a normal
+   terminal as `z`. From a sandbox such as Claude Desktop's, `/proc/$p/maps`
+   can't be read, so the first number comes out empty and looks like a pass.
+   Watch CPU while sharing: decoding runs on the CPU (encoding is back on
+   NVENC since #290).
+   If Discord crashes later (`coredumpctl list | grep -i discord`), run
+   `coredumpctl info <pid>` before blaming NVDEC: only a top frame in
+   `libnvcuvid` means the mask failed. Discord crashes for other reasons
+   too. Both dumps from 2026-12-04 20:36 (1.0.168, during a shutdown) were
+   in `discord_krisp.node` and `discord_utils.node`.
 2. [ ] Only if the crashes continue with the mask in place: try Vesktop
    (it decodes through Chromium's own path, not Discord's voice module)
    without installing: `nix run nixpkgs#vesktop`, sign in, then
@@ -955,8 +981,8 @@ slice and no swap-monitored cgroups.
 `home.nix` wraps the cached `pkgsApps.orca-slicer`: `bin/orca-slicer` runs it
 under `bwrap`, which bind-mounts a copy of `printer.cer` with
 `certs/bambuddy-vp-ca.crt` appended over the package's own. Without it,
-connecting to a Bambuddy virtual printer fails with `code=-1`. Until the
-`feat/orca-bwrap-bambuddy-ca` change, `flake.nix`'s `withBambuddyCa` appended
+connecting to a Bambuddy virtual printer fails with `code=-1`. Until
+#286, `flake.nix`'s `withBambuddyCa` appended
 the CA inside the package instead, which compiled Orca locally on every bump.
 Steps 1–2 verified that version; 3–5 re-verify the wrapper.
 
@@ -1248,3 +1274,35 @@ fake `memory.pressure`.
        retry. It must not sit at 16G for hours.
 4. [ ] If a healthy build is ever stopped as a "memory stall", note the
        "full" `avg300` it showed and raise `memoryStall.percent` above it.
+
+## #289 OrcaSlicer plugin under its series name — verify after the switch
+
+Orca 2.5 keys the network plugin by its series, so `home.nix` now links
+OBN as `libbambu_networking_02.03.00.so` and sets the conf to `02.03.00`
+(`DECISIONS.md`: "OrcaSlicer 2.5.3 (#278)").
+
+1. [ ] Quit OrcaSlicer, then switch.
+2. [ ] `ls -l ~/.config/OrcaSlicer/plugins/` shows `libbambu_networking_02.03.00.so`,
+       `libBambuSource.so` and `liblive555.so` as links into the store, and no
+       `libbambu_networking_02.03.00.99.so`.
+3. [ ] `jq -r .app.network_plugin_version ~/.config/OrcaSlicer/OrcaSlicer.conf`
+       prints `02.03.00`.
+4. [ ] Launch Orca, then quit it and repeat steps 2–3. Nothing has been
+       renamed and the version is unchanged.
+5. [ ] Print once to the Bambuddy virtual printer. Close the print dialog
+       first and reopen it, to recheck the #278 fix.
+
+## #235 Ferdium + Claude Desktop at login — verify after the next switch
+
+Both now start with the niri session. Ferdium shares TickTick's at-startup
+rule (right monitor) and Claude Desktop has its own (centre monitor). Claude
+Desktop's app-id is already verified; Ferdium's is the unverified
+`(?i)ferdium$` from §22.
+
+1. [ ] With Ferdium open, check `niri msg windows`: its app-id should match
+   `(?i)ferdium$`. Fix the regex in `niri-settings.nix` if it doesn't (the
+   §22 block-out uses the same one).
+2. [ ] Log out and back in. Ferdium should open on the right monitor and
+   Claude Desktop on the centre one, neither of them focused.
+3. [ ] Mid-session, quit and relaunch each by hand. Each should open on the
+   current workspace, focused.
