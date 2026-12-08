@@ -52,12 +52,19 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # DankMaterialShell (used on pegasus, layered on Niri) — a Quickshell-based
-    # desktop shell, not in nixpkgs. Quickshell itself IS in nixpkgs 26.05
+    # Dux Shell (DMS; DankMaterialShell until 2.0, used on pegasus, layered on
+    # Niri) — a Quickshell-based desktop shell. nixpkgs' dms-shell lags (1.6.x)
+    # so it comes from its own flake. Quickshell itself IS in nixpkgs 26.05
     # (0.3.0, meets DMS's stated minimum) so no separate quickshell input is
     # needed — only DMS's own flake, for its NixOS module and package build.
     dank-material-shell = {
-      url = "git+https://github.com/AvengeMedia/DankMaterialShell.git";
+      url = "git+https://github.com/duxlabs-dev/dux-shell.git";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # Dux Files (pegasus) — Dux Shell's sibling file manager, own flake.
+    dux-files = {
+      url = "git+https://github.com/duxlabs-dev/dux-files.git";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -99,7 +106,7 @@
     # a token (CI's NIXFLIX_EXP_TOKEN; on galactica a sops nix.conf include),
     # hence github: rather than git+https. DECISIONS.md §10.
     nixflix = {
-      url = "github:zjones-xyz/nixflix-exp/7e440457e6c4a788dd420abadfc582be25d20030";
+      url = "github:zjones-xyz/nixflix-exp/9c6c80d2a2cd368ce4c0e6d69946be0e59f9fd02";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -111,10 +118,29 @@
       inputs.nixpkgs.follows = "nixpkgs-apps";
     };
 
-    # Desktop apps that should move faster than the 26.05 system (used on
-    # pegasus) — deliberately NOT inputs.nixpkgs.follows. Instantiated once
-    # below as `pkgsApps`; kernel, services and everything else stay on
-    # `nixpkgs`. hosts/pegasus/DECISIONS.md has the policy for what goes here.
+    # Kimi Code CLI and Hermes Agent (pegasus) — terminal coding agents not in
+    # nixpkgs; each is its upstream's own uv2nix flake. Kimi follows
+    # nixpkgs-apps like hushmic-nix above; Hermes is held back (below). Its
+    # home-manager input only feeds its own checks, so it follows ours.
+    kimi-cli = {
+      url = "git+https://github.com/MoonshotAI/kimi-cli.git";
+      inputs.nixpkgs.follows = "nixpkgs-apps";
+    };
+    hermes-agent = {
+      url = "git+https://github.com/NousResearch/hermes-agent.git";
+      inputs.nixpkgs.follows = "nixpkgs-hermes";
+      inputs.home-manager.follows = "home-manager";
+    };
+    # Hermes held back on its own lane pin: its pm-packages.nix patches
+    # patchelf with a fix written for 0.19.2, and unstable reverted to 0.15.2,
+    # where it doesn't apply. 1d06008 is the last lane rev on 0.19.2. Back to
+    # nixpkgs-apps once hermes or nixpkgs moves: #252.
+    nixpkgs-hermes.url = "git+https://github.com/NixOS/nixpkgs.git?ref=nixos-unstable&rev=1d060086d60cb76a40cf37109f979d88a5bd6396&shallow=1";
+
+    # Apps that should move faster than the 26.05 system — deliberately NOT
+    # inputs.nixpkgs.follows. Handed to every host's Home Manager as
+    # `pkgsApps` (appsForHm below); kernel, services and everything else stay
+    # on `nixpkgs`. Policy for what goes here: docs/NIXPKGS-APPS.md.
     nixpkgs-apps.url = "git+https://github.com/NixOS/nixpkgs.git?ref=nixos-unstable&shallow=1";
 
     # Non-flake theme sources for pegasus's Dragonized session, pinned here so
@@ -130,7 +156,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, home-manager, sops-nix, nixos-hardware, nix-darwin, plasma-manager, claude-desktop-debian, dank-material-shell, zen-browser, opera-flake, niri-flake, nixflix, nixpkgs-apps, dr460nized-src, window-title-applet-src, ... }:
+  outputs = { self, nixpkgs, home-manager, sops-nix, nixos-hardware, nix-darwin, plasma-manager, claude-desktop-debian, dank-material-shell, zen-browser, opera-flake, dux-files, niri-flake, nixflix, nixpkgs-apps, kimi-cli, hermes-agent, dr460nized-src, window-title-applet-src, ... }:
   let
     # The HOMEPAGE_VAR_* names one Homepage instance actually receives, read
     # back out of the rendered sops template rather than restated here — so
@@ -146,20 +172,16 @@
       in
       map (line: builtins.head (nixpkgs.lib.splitString "=" line)) declarations;
 
-    # ── Bambuddy's virtual-printer CA in the slicers' printer.cer ──
-    # OrcaSlicer trusts printers only via its bundled cert/printer.cer, and
-    # SLIC3R_FHS bakes its path into the binary, so the CA is appended in the
-    # package itself. serenity's casks: modules/darwin/slicer-certs.nix.
-    bambuddyCa = ./certs/bambuddy-vp-ca.crt;
-    withBambuddyCa = appDir: pkg:
-      pkg.overrideAttrs (old: {
-        postInstall = (old.postInstall or "") + ''
-          cer=$out/share/${appDir}/cert/printer.cer
-          test -f "$cer"
-          [ -z "$(tail -c1 "$cer")" ] || echo >> "$cer"
-          cat ${bambuddyCa} >> "$cer"
-        '';
-      });
+    # ── nixpkgs-apps for every host's Home Manager ──
+    # Passed to each home.nix as `pkgsApps` (policy: docs/NIXPKGS-APPS.md).
+    # A separate nixpkgs instance, so it needs its own allowUnfree:
+    # modules/nixos/common.nix only configures the system's.
+    appsForHm = system: {
+      home-manager.extraSpecialArgs.pkgsApps = import nixpkgs-apps {
+        inherit system;
+        config.allowUnfree = true;
+      };
+    };
   in
   {
     formatter = {
@@ -187,6 +209,11 @@
       };
     };
 
+    checks.x86_64-linux.lint = import ./checks/lint {
+      pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      src = ./.;
+    };
+
     nixosConfigurations = {
       memory-alpha = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
@@ -194,6 +221,7 @@
         modules = [
           ./hosts/memory-alpha/configuration.nix
           home-manager.nixosModules.home-manager
+          (appsForHm "x86_64-linux")
           sops-nix.nixosModules.sops
         ];
       };
@@ -207,8 +235,10 @@
         modules = [
           ./hosts/pegasus/configuration.nix
           home-manager.nixosModules.home-manager
+          (appsForHm "x86_64-linux")
           sops-nix.nixosModules.sops
           dank-material-shell.nixosModules.dank-material-shell
+          dux-files.nixosModules.dux-files
           {
             # Make plasma-manager's and niri-flake's HM options available to
             # hosts/pegasus/home.nix (niri-flake's homeModules.config is
@@ -222,12 +252,6 @@
             # through directly rather than adding it as a NixOS-level overlay.
             home-manager.extraSpecialArgs = {
               claudeDesktop = claude-desktop-debian.packages.x86_64-linux.claude-desktop-fhs;
-              # A separate nixpkgs instance, so it needs its own allowUnfree:
-              # modules/nixos/common.nix only configures the system's.
-              pkgsApps = import nixpkgs-apps {
-                system = "x86_64-linux";
-                config.allowUnfree = true;
-              };
               # Askimo (multi-LLM desktop chat client) — not in nixpkgs at
               # all, unlike claudeDesktop above (an upstream package nixpkgs
               # just hasn't caught up to yet). pkgs/askimo.nix unpacks
@@ -239,20 +263,20 @@
               # Zen and Opera: same "no HM module, just a package" shape as
               # claudeDesktop/askimoDesktop above — neither flake ships one.
               zenBrowser = zen-browser.packages.x86_64-linux.default;
+              kimiCli = kimi-cli.packages.x86_64-linux.default;
+              hermesAgent = hermes-agent.packages.x86_64-linux.default;
               # opera-flake's pinned deb (129.0.5823.65) 404s — Opera's CDN
               # only serves a handful of recent stable builds and the flake
               # hasn't re-run its own update.sh since that commit. Override
-              # to the current live build until upstream catches up.
-              operaBrowser = opera-flake.packages.x86_64-linux.opera.overrideAttrs (old: rec {
-                version = "135.0.5973.133";
+              # to a live build. update-apps.yml moves this pin via
+              # .github/scripts/opera-bump.sh, which edits these lines.
+              operaBrowser = opera-flake.packages.x86_64-linux.opera.overrideAttrs (_old: rec {
+                version = "141.0.6089.55";
                 src = nixpkgs.legacyPackages.x86_64-linux.fetchurl {
                   url = "https://download3.operacdn.com/ftp/pub/opera/desktop/${version}/linux/opera-stable_${version}_amd64.deb";
-                  hash = "sha256-EAmqAX4XKllVk1bN8sNBRcetUhIA0huoIu4jVNMlb0k=";
+                  hash = "sha256-rW4wIcN8P/WFvydLuKWRmaHnxlwv8m+fIZsmXefrZdI=";
                 };
               });
-              # Appends Bambuddy's CA to OrcaSlicer's printer.cer (see the
-              # banner above); home.nix applies it to pkgsApps.orca-slicer.
-              inherit withBambuddyCa;
             };
             # Niri's own auto-generated ~/.config/niri/config.kdl (a plain,
             # not-home-manager-owned file, hand-edited in place during Niri
@@ -277,6 +301,7 @@
         modules = [
           ./hosts/galactica/configuration.nix
           home-manager.nixosModules.home-manager
+          (appsForHm "x86_64-linux")
           sops-nix.nixosModules.sops
           # Brings in nixflix's own modules AND vpn-confinement (nixflix's
           # nixosModules.default imports it), which is what provides the
@@ -300,6 +325,7 @@
           "${nixpkgs}/nixos/modules/installer/sd-card/sd-image-aarch64.nix"
           ./hosts/hopper/configuration.nix
           home-manager.nixosModules.home-manager
+          (appsForHm "aarch64-linux")
           sops-nix.nixosModules.sops
         ];
       };
@@ -314,6 +340,7 @@
           "${nixpkgs}/nixos/modules/installer/sd-card/sd-image-aarch64.nix"
           ./hosts/hamilton/configuration.nix
           home-manager.nixosModules.home-manager
+          (appsForHm "aarch64-linux")
           sops-nix.nixosModules.sops
         ];
       };
@@ -340,6 +367,7 @@
       modules = [
         ./hosts/serenity/configuration.nix
         home-manager.darwinModules.home-manager
+        (appsForHm "aarch64-darwin")
         {
           home-manager.useGlobalPkgs = true;
           home-manager.useUserPackages = true;

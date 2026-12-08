@@ -643,6 +643,40 @@ opt out of an experiment; the confirmed fix was Vesktop, which does.
 Interim workaround that already works here: restart Discord right before a
 screenshare.
 
+**Update 2026-10-25 — the lockups here are crashes in NVIDIA's decoder.**
+Four Discord renderer SIGSEGVs in one hour of calls while sharing a Chrome
+window (`coredumpctl list`), each a few minutes into a share. All four fault
+at the same offset, and the one with symbols resolves it to
+`libnvcuvid.so.595.71.05 + 0x19fc1` (NVDEC, hardware video decode, driver
+595.71.05). Discord's crash log shows the pattern the user sees: the
+renderer goes `unresponsive`, then `render-process-gone { reason: 'crashed',
+exitCode: 139 }`. Its voice log advertised experimental H.265 and AV1 next
+to H.264 on every connection, and only NVDEC can decode those (OpenH264 is
+H.264 only), though no log line names the codec each stream negotiated.
+Linux Discord has no H.264 hardware-acceleration toggle under Voice & Video
+→ Advanced (only OpenH264 and diagnostics), so the fix is declarative:
+`home.nix` binds `/dev/null` over `libnvcuvid` inside Discord's bwrap
+sandbox, and nothing else on the system loses it. Trade-off:
+`libnvidia-encode` links `libnvcuvid`, so NVENC goes too, and both decoding
+and encoding stream video fall back to the CPU. If that load is too high,
+revert the override and try step 2 below.
+
+**Update 2026-12-04 (#290): the mask now blocks only NVDEC, not all of
+`libnvcuvid`.** Discord 1.0.171 made the `linux-vulkan-capture` path the
+default, and it only asks niri for DMA-BUF frames when it finds an
+H.264-capable GPU. With NVENC gone it asked for shared memory only, which
+niri 26.04 never offers, so every share died at once (PipeWire: `no more
+input formats`). An empty stub isn't enough either: NVENC calls two private
+`libnvcuvid` symbols at runtime. So `home.nix` now binds a shim over the
+driver file. Its `cuvidCreateDecoder` and `cuvidGetDecoderCaps` return
+`CUDA_ERROR_NOT_SUPPORTED`, and every other symbol passes through to the real
+library, which is bound aside inside the shim's own store path. Verified in
+Discord's sandbox with ffmpeg: `h264_nvenc` encodes, while `h264_cuvid` and
+`-hwaccel cuda` decode are refused and software decode works. Keep OpenH264 on
+(Voice & Video → Advanced): it is the H.264 decoder left in Discord's sandbox.
+A 30+ minute share on 2026-12-04 with the shim in place left no new
+coredumps.
+
 **Some games freeze within the first minute or two if unfocused on start.**
 Matches the open bug https://github.com/Supreeeme/xwayland-satellite/issues/201 —
 X11 games under xwayland-satellite desync when unfocused and can freeze
@@ -667,12 +701,28 @@ game fits at all.
 
 To try, roughly cheapest-first:
 
-1. [ ] Stock Discord: toggle **off** hardware acceleration (User Settings →
-   Advanced), restart, test a longer screenshare. The classic NVIDIA/Electron
-   freeze lever — didn't help in the linked report, but it's a 30-second test.
-2. [ ] Try Vesktop without installing: `nix run nixpkgs#vesktop`, sign in,
-   then Settings → Vencord → enable the "Experiments" plugin → restart →
-   set the `2026-03-linux-vulkan-capture` experiment to "not eligible", and
+1. [ ] Confirm the shim is the `libnvcuvid` Discord loads. The 30+ minute
+   share is done (see the #290 update above); this check and the CPU watch
+   are what's left. After a switch, fully quit and relaunch Discord
+   (tray → Quit; an already-running instance keeps the old sandbox). During
+   a call with a share running, compare inodes, since the shim shows up
+   under the driver's own path: in
+   `f=$(readlink -f /run/opengl-driver/lib/libnvcuvid.so.1); p=$(pgrep -f 'Discord-wrapped --type=renderer' | head -1); grep -F "$f" /proc/$p/maps | awk '{print $5; exit}'; stat -c %i "$f"`
+   the two numbers differ, or the first is empty. Run it in a normal
+   terminal as `z`. From a sandbox such as Claude Desktop's, `/proc/$p/maps`
+   can't be read, so the first number comes out empty and looks like a pass.
+   Watch CPU while sharing: decoding runs on the CPU (encoding is back on
+   NVENC since #290).
+   If Discord crashes later (`coredumpctl list | grep -i discord`), run
+   `coredumpctl info <pid>` before blaming NVDEC: only a top frame in
+   `libnvcuvid` means the mask failed. Discord crashes for other reasons
+   too. Both dumps from 2026-12-04 20:36 (1.0.168, during a shutdown) were
+   in `discord_krisp.node` and `discord_utils.node`.
+2. [ ] Only if the crashes continue with the mask in place: try Vesktop
+   (it decodes through Chromium's own path, not Discord's voice module)
+   without installing: `nix run nixpkgs#vesktop`, sign in, then
+   Settings → Vencord → enable the "Experiments" plugin → restart → set
+   the `2026-03-linux-vulkan-capture` experiment to "not eligible", and
    test a screenshare. If it holds up, have the config session declare
    `vesktop` in `home.nix` (keep or drop `discord` — either works; note
    Discord's ToS technically frowns on modified clients, enforcement against
@@ -738,23 +788,27 @@ in the other sessions. Both halves want confirming on real hardware — see
 
 ## 24. DMS `qt.sh` patch — confirm, then file upstream
 
-`modules/nixos/desktop-niri.nix` patches two bugs in DMS's
-`scripts/qt.sh` at build time (full reasoning in `DECISIONS.md`). Both are
+`modules/nixos/desktop-niri.nix` patched two bugs in DMS's
+`scripts/qt.sh` at build time (full reasoning in `DECISIONS.md`). Both were
 confirmed on the hardware: the palette renders in Qt apps, and it survives
 a full logout/login (2026-09-08) — DMS regenerates its matugen output at
-session start and leaves `color_scheme_path` alone. Neither bug is
-reported upstream; only the filing below is left.
+session start and leaves `color_scheme_path` alone. Upstream fixed the
+literal-`\n` bug itself in Dux 2.0 (its #3457), so since #214 only the
+`color_scheme_path` substitution remains. That one is still unreported
+upstream; only the filing below is left.
 
 1. [x] After the next switch, press **apply colours to Qt** and check that
    `~/.config/qt6ct/qt6ct.conf` and `~/.config/qt5ct/qt5ct.conf` each point
    `color_scheme_path` at their *own* `colors/matugen.conf`.
 2. [x] Open a Qt app and confirm the matugen palette actually renders. This
    is the step that has never once passed on this host.
-3. [ ] File the upstream issue against `AvengeMedia/DankMaterialShell` —
-   draft ready at `~/dms-qt-issue-draft.md`, unsent. Covers both bugs.
+3. [ ] File the upstream issue against `duxlabs-dev/dux-shell` (formerly
+   `AvengeMedia/DankMaterialShell`) — draft at `~/dms-qt-issue-draft.md`,
+   unsent. Trim it to the `color_scheme_path` bug first: upstream fixed the
+   literal-`\n` one itself in 2.0 (its issue #3457).
 4. [ ] Once upstream fixes it, delete the `package` override in
    `desktop-niri.nix`. It is `--replace-fail`-anchored, so a rebuild will
-   fail loudly rather than silently no-op if upstream edits those lines
+   fail loudly rather than silently no-op if upstream edits that line
    first — that failure is the signal to remove the shim, not to repair it.
    Issue #110 records the exact failure text and the three cases it can be.
 
@@ -781,8 +835,8 @@ named workspace is homed there.
    back to the left monitor rather than staying on whichever monitor adopted
    it — that is the named-workspace behaviour the whole design leans on.
 5. [ ] Optional, cosmetic: DMS shows workspace *names* only with Settings →
-   Workspaces → "Workspace Names" on (off in the checked-in
-   `dms-settings.json`), or by giving `Mail` an icon under "Named Workspace
+   Workspaces → "Workspace Names" on (off in the `dux-state`
+   checkpoint), or by giving `Mail` an icon under "Named Workspace
    Icons" — that card only appears once niri reports a named workspace. If
    either is turned on, capture it with `dms-settings-snapshot`.
 
@@ -927,25 +981,42 @@ slice and no swap-monitored cgroups.
 
 ## #166 Bambuddy's CA in OrcaSlicer's `printer.cer`
 
-`flake.nix`'s `withBambuddyCa` appends `certs/bambuddy-vp-ca.crt` to the
-`printer.cer` inside `pkgsApps.orca-slicer`. Without it, connecting to a
-Bambuddy virtual printer fails with `code=-1`. OrcaSlicer no longer comes from the
-binary cache: the next switch compiles it locally.
+`home.nix` wraps the cached `pkgsApps.orca-slicer`: `bin/orca-slicer` runs it
+under `bwrap`, which bind-mounts a copy of `printer.cer` with
+`certs/bambuddy-vp-ca.crt` appended over the package's own. Without it,
+connecting to a Bambuddy virtual printer fails with `code=-1`. Until
+#286, `flake.nix`'s `withBambuddyCa` appended
+the CA inside the package instead, which compiled Orca locally on every bump.
+Steps 1–2 verified that version; 3–5 re-verify the wrapper.
 
 1. [x] Switch, then check the last entry is `CN=Virtual Printer CA …` with the
-       fingerprint Bambuddy shows:
-       ```sh
-       cer=$(dirname "$(readlink -f "$(which orca-slicer)")")/../share/OrcaSlicer/cert/printer.cer
-       while openssl x509 -noout -subject -sha256 -fingerprint; do :; done < "$cer"
-       ```
+       fingerprint Bambuddy shows (old in-package append).
 2. [x] Connect OrcaSlicer to a virtual printer and confirm it no longer fails
        with `code=-1`. This goes through open-bamboo-networking (§29), which
        checks the printer against this same `printer.cer`.
+3. [x] Switch. The patched file is visible only inside the wrapper's
+       namespace, so check it there:
+       ```sh
+       w=$(readlink -f "$(which orca-slicer)")
+       read -r bw patched cer < <(awk '/^exec/ { gsub(/"/, ""); print $2, $7, $8 }' "$w")
+       "$bw" --dev-bind / / --ro-bind "$patched" "$cer" -- sh -c \
+         'while openssl x509 -noout -subject -sha256 -fingerprint; do :; done < "$1"' _ "$cer"
+       ```
+       The loop ends with `Could not find certificate from <stdin>`; that
+       is end of file, not an error.
+4. [x] Repeat step 2 through the wrapper.
+5. [x] Spot-check things Orca spawns, which now start inside the same mount
+       namespace: open a file dialog, and a link that goes through
+       `xdg-open` (e.g. Help → a wiki link). Both should behave as before.
 
 Verified on pegasus with VP-queue (queue mode, .97): OBN logs `insecure=0`
 and `mqtt connect callback rc=0 (accepted)`. Test with a queue- or
 archive-mode VP: a proxy-mode VP announces the real printer's serial, so Orca
 treats the two as one device and connects to the printer directly.
+The bwrap wrapper was verified on pegasus on 2026-12-02: 6 certs inside the
+namespace, ending with Bambuddy's CA (`DC:D0:0A:…:5A:5A`), and Orca
+connects to the virtual printer. File dialogs and `xdg-open` links work as
+before.
 
 ## #186 HushMic — verify after the next switch
 
@@ -1013,3 +1084,242 @@ DECISIONS.md, "YubiKey → sudo and polkit only".
 4. [ ] Lock the session (DMS, and Plasma's locker if used) and log out to
        SDDM with the key plugged in: a touch must not unlock or log in; only
        the password does.
+## #214 Dux Shell 2.0 — verify after the first switch
+
+The first launch of Dux 2.0 moves `DankMaterialShell/` to `dms/` under
+config, state, cache and data. If a file differs between the two, the merge
+is only partial and nothing but the journal says so. The `dms` unit also
+becomes `Type=notify`. Reasoning in `DECISIONS.md` (DankMaterialShell → Dux
+Shell entry).
+
+1. [x] Switch, then log out and back into niri. Bar, wallpaper (per monitor,
+   light/dark) and pinned apps should look as they did before.
+2. [x] `ls -la ~/.config ~/.local/state ~/.cache ~/.local/share | grep -i -e dms -e DankMaterialShell`.
+   Each `DankMaterialShell` should be a symlink to `dms`. A real
+   `DankMaterialShell` dir next to `dms/` means the merge stopped partway.
+   Compare the two, keep the right files in `dms/`, then remove the legacy
+   dir and run `dms` once so it can create the symlink.
+3. [x] `journalctl --user -u dms -b | grep -i -e migrat -e 'dms dir'` shows no
+   migration warnings, and `systemctl --user status dms` shows it active
+   (it should not be stuck in "activating" now that it is `Type=notify`).
+4. [x] The four plugins still load: `dankLauncherKeys`, `dcalUpcoming`,
+   `dmsThemeSync`, `qcalCalendar`. Dux 2.0 keeps compatibility shims for
+   the old `Dank*` widget names but logs a deprecation error for each, so
+   `journalctl --user -u dms -b | grep -i deprecat` shows which plugins
+   are on borrowed time.
+5. [x] `dms-settings-diff all` shows no unexpected drift against the
+   checkpoints.
+6. [x] Press **apply colours to Qt** and confirm a Qt app still renders the
+   matugen palette (§24.1–2).
+
+Dux Files arrives in the same switch (`modules/nixos/dux-files.nix`):
+
+7. [x] `systemctl --user status dfiles` is active, and `dfiles show` brings
+   up a window at once. `dfiles ipc devices.list` lists the drives (udisks2)
+   and `dfiles ipc network.mounts` answers without an error (gvfs).
+8. [x] From a Dux Files window, double-click a text file and a PDF, and use
+   "Open terminal here". All three must launch. This is the check for the
+   daemon's PATH (DECISIONS.md, Dux Files entry).
+9. [x] `xdg-mime query default inode/directory` prints
+   `dev.duxlabs.files.desktop`, and `xdg-mime query default application/zip`
+   prints `org.kde.ark.desktop`.
+10. [x] "Show in folder" goes to Dux Files: from Vivaldi's downloads list, or
+    `dfiles ipc system.fileManager.get` reports it owns the name. If it
+    reports queued behind Nautilus, check for a leftover Nautilus process
+    from before the switch and log out and back in.
+11. [x] An open/save dialog (Ctrl+O in any GTK app) is still Nautilus's and
+    still works. The portal was deliberately left alone.
+
+All eleven verified on pegasus after the first switch (2026-10-21): both
+dirs migrated cleanly to symlinks, no migration warnings, `dms.service`
+active as `Type=notify`. For step 4, `dcalUpcoming` and `dmsThemeSync`
+still use `DankIcon`/`DankListView` in their bar widgets, and
+`dankLauncherKeys` only in its settings page; `qcalCalendar` is clean.
+They work through the shims for now. The step 5 diff was 2.0's settings
+rewrite (`configVersion` 16 → 42) plus checkpoint drift from before the
+upgrade; nothing was lost.
+
+12. [x] `dms-settings-snapshot all` and commit the refreshed
+    `hosts/pegasus/dms-*.json`, so a rebuilt host is seeded with 2.0-format
+    settings.
+13. [ ] Move `dcalUpcoming` and `dmsThemeSync` (and `dankLauncherKeys`'s
+    settings page) to `qs.DCommon.Widgets` and the `D*` names
+    (`DankIcon` → `DIcon`, `DankListView` → `DListView`) before upstream
+    removes the shims.
+
+## #226 Dux checkpoints in private `dux-state` — fresh-host bootstrap
+
+The current pegasus needs nothing: `~/dux-state` is cloned, and its first
+commit is the live state as of 2026-10-25. These steps are for a
+rebuild-from-scratch.
+
+1. [ ] Clone the private repo before Dux first starts. Home Manager's
+   activation (`home-manager-z.service`) runs at boot, before any login,
+   so on a fresh install: log in on a TTY, clone, then re-run the seed with
+   `sudo systemctl restart home-manager-z.service`, all before the first
+   graphical login. `gh` may not be installed yet; either
+   `nix shell nixpkgs#gh -c sh -c 'gh auth login && gh repo clone zjones-xyz/dux-state ~/dux-state'`
+   or, with an SSH key GitHub knows,
+   `git clone git@github.com:zjones-xyz/dux-state.git ~/dux-state`.
+   If Dux started first, step 2's fallback applies.
+2. [ ] After the switch, Dux comes up with the checkpointed bar, theme,
+   wallpaper and pinned apps rather than its defaults. If it doesn't, check
+   that `~/dux-state/hosts/pegasus/*.json` exist. The seed only fills in
+   files that are missing, so remove the live ones (or use
+   `FORCE=1 dms-settings-restore all`) and then
+   `systemctl --user restart dms.service`.
+
+## #225 Monitor Speakers (L/R) — first switch and degradation tests
+
+A switch doesn't restart the user's audio daemons. Steps 2–3 interrupt
+playback for a second or two.
+
+1. [ ] `sudo nixos-rebuild switch --flake .#pegasus`
+2. [ ] `systemctl --user restart pipewire pipewire-pulse wireplumber`
+3. [ ] `wpctl status` lists a sink per monitor under Sinks (AD104 … HDMI,
+   HDMI 2, HDMI 3, HDMI 4). The three Monitor Speakers outputs are under
+   **Filters**, by node name: `monitor_speakers_lr`, `_lr_fill` and `_lcr`,
+   each followed by one `output.…` stream per monitor it feeds (two, three,
+   three).
+   `pactl list cards | grep 'Active Profile'` shows `output:hdmi-all` for
+   the AD104. If it shows a single-HDMI profile instead, a stored profile is
+   overriding it (DECISIONS.md, monitor speakers). Remove the AD104's line
+   from `~/.local/state/wireplumber/default-profile`, then
+   `systemctl --user restart wireplumber`.
+4. [ ] Pick **Monitor Speakers (L/R)** in Dux's output menu.
+   `pw-play` a left/right test file, or use `speaker-test -D pipewire -c 2 -t wav`.
+   "Front Left" plays from both speakers of the left Dell only, and
+   "Front Right" from the right Dell only.
+5. [ ] Turn the **left** Dell off at its power button, with audio playing.
+   The right Dell keeps playing. Turn it back on, and the left resumes
+   within a few seconds with nothing touched.
+6. [ ] Repeat step 5 for the **right** Dell.
+7. [ ] Repeat steps 5–6 with an input switch instead of power-off.
+8. [ ] Turn both Dells off, then turn them on in the *opposite* order
+   (right first). Check that left/right didn't swap. If either side stays
+   silent or the sides are swapped, run
+   `systemctl --user restart wireplumber` and tell Claude. That is the
+   known gap in DECISIONS.md, and it would justify the re-matching hook.
+9. [ ] Centre trial (after steps 1–2). Match the LG output's volume to
+   the Dells'. Slots move, so find the LG by
+   name, not by "HDMI n":
+   `pw-dump | jq '.[] | select(.info.props["node.nick"]=="LG HDR 4K") | .id'`
+   → `wpctl set-volume <id> 0.79`.
+10. [ ] Compare **Monitor Speakers (L/R + centre fill)** and
+    **Monitor Speakers (3.0 L/C/R)**, with both music and a 5.1 film in
+    Jellyfin. 3.0 is hidden in Dux (step 12). Unhide it under Settings →
+    Audio → Hidden, or select it with `wpctl set-default` and the id shown
+    beside `monitor_speakers_lcr` under Filters in `wpctl status`.
+    With 3.0, `speaker-test -D pipewire -c 3 -t wav` puts "Front Center" on
+    the LG alone. Also check a mono source, such as a call or
+    `speaker-test -D pipewire -c 1 -t wav`: it should play on all three
+    monitors, not only the LG.
+11. [x] Pick one. Both kept for now, for experimenting (2026-10-25). If 3.0
+    is ever dropped, the FC upmix goes with it.
+12. [x] Hide the four raw HDMI outputs in Dux Settings → Audio. Done
+    2026-10-25 through the UI. A hand edit to `session.json` before that
+    didn't take, because Dux doesn't reload the file. **3.0 L/C/R** was
+    hidden in the same pass, so Dux shows "Hidden (5)". Unhide it there if
+    that wasn't intended.
+13. [ ] After any change to the hidden list, run `dms-settings-snapshot`
+    and commit in `~/dux-state` (the private repo, #226), so a fresh seed
+    matches.
+
+## #245 Bump cache check — first run
+
+`update-apps.yml` now dry-runs every host before and after the bump and builds
+fixed-output derivations with new uncached outputs (docs/NIXPKGS-APPS.md
+§ Bumps). It had never run in Actions when it merged.
+
+1. [x] Merge #242 first, so the first run's bump PR doesn't conflict with
+       it on `flake.lock`. Done: #242 merged 2026-11-08.
+2. [ ] Start one run by hand (Actions → "Bump app inputs" → Run workflow).
+       Check that "Uncached before bump" and "Uncached after bump" finish
+       well inside the 60-minute limit, and note how many fixed-output
+       derivations the after step builds.
+3. [ ] Read the bump PR's "⚠ Newly built locally" list, if any, against
+       hydra.nixos.org before switching.
+
+## #244 Prebuild — first run on the hardware
+
+`modules/nixos/prebuild.nix` builds the bump PR and `main` in the background
+(docs/PREBUILD.md). Its limits and notifications were only tested with stubs.
+
+1. [x] Before switching: if `bump-app-inputs` on origin still points at an
+       already-merged bump, delete it, or the first run builds that old
+       commit and reports on a closed PR. Then turn on "Automatically delete
+       head branches" (repo Settings → General) so merged branches go away.
+       Done 2026-11-09: branch deleted, auto-delete on.
+2. [ ] Switch. The switch starts a first run within about 10 minutes
+       (`RandomizedDelaySec`); follow it with
+       `journalctl -fu prebuild`, or start one with `prebuild now -f`.
+       `prebuild status` should then show each branch as built or failed.
+3. [ ] Confirm the run is in its own cgroup: while it builds,
+       `systemd-cgls /prebuild.slice` shows the compilers, not
+       `nix-daemon.service`.
+4. [ ] Confirm the caps: `systemctl show prebuild -p MemoryHigh -p MemoryMax
+       -p MemorySwapMax -p OOMPolicy` reads `infinity`, `17179869184`,
+       `2147483648` (bytes: 16G, 2G) and `continue`, and `oomctl` does
+       not list `prebuild.service`. (`MemoryHigh` was 12G until #260.)
+5. [ ] Confirm a desktop notification reaches the Dux session ("pegasus
+       prebuild ready" or "failed") while you're logged in.
+6. [ ] If a build hits the 16G cap (Bambu Studio or codex), the
+       log shows "OOM at 2 jobs x 4 cores" and a 1 × 2 retry. Only if that is
+       killed too do you get one "out of memory" notification. Either way
+       `systemctl status prebuild` must not say `oom-kill`.
+7. [ ] Run `nrs` once while a prebuild is running: the switch must not
+       restart the prebuild or wait for it to finish (`restartIfChanged =
+       false`). It can still wait on a derivation both are building at that
+       moment; that's the lock wait in docs/PREBUILD.md, not this.
+
+## #260 Prebuild — memory stall counts as an OOM
+
+The prebuild no longer sets `MemoryHigh`, and a watchdog stops a build that
+stalls on memory (docs/PREBUILD.md). Tested only with a stub `nix` and a
+fake `memory.pressure`.
+
+1. [ ] After the switch, if a prebuild from before it is still running
+       (`restartIfChanged = false` keeps it), it still has the old 12G
+       `MemoryHigh`: `prebuild stop`, then `prebuild now -f`.
+2. [ ] Check `systemctl show prebuild -p MemoryHigh` reads `infinity`.
+3. [ ] On the next big build (codex until #252 lands, Bambu
+       Studio), watch
+       `cat /sys/fs/cgroup/prebuild.slice/prebuild.service/memory.pressure`.
+       Then read the log, `/var/lib/prebuild/<branch>.log`. It should end
+       in one of three ways: built, "OOM at 2 jobs x 4 cores", or "memory
+       stall at 2 jobs x 4 cores", each of the last two followed by a 1 × 2
+       retry. It must not sit at 16G for hours.
+4. [ ] If a healthy build is ever stopped as a "memory stall", note the
+       "full" `avg300` it showed and raise `memoryStall.percent` above it.
+
+## #289 OrcaSlicer plugin under its series name — verify after the switch
+
+Orca 2.5 keys the network plugin by its series, so `home.nix` now links
+OBN as `libbambu_networking_02.03.00.so` and sets the conf to `02.03.00`
+(`DECISIONS.md`: "OrcaSlicer 2.5.3 (#278)").
+
+1. [ ] Quit OrcaSlicer, then switch.
+2. [ ] `ls -l ~/.config/OrcaSlicer/plugins/` shows `libbambu_networking_02.03.00.so`,
+       `libBambuSource.so` and `liblive555.so` as links into the store, and no
+       `libbambu_networking_02.03.00.99.so`.
+3. [ ] `jq -r .app.network_plugin_version ~/.config/OrcaSlicer/OrcaSlicer.conf`
+       prints `02.03.00`.
+4. [ ] Launch Orca, then quit it and repeat steps 2–3. Nothing has been
+       renamed and the version is unchanged.
+5. [ ] Print once to the Bambuddy virtual printer. Close the print dialog
+       first and reopen it, to recheck the #278 fix.
+
+## #235 Ferdium + Claude Desktop at login — verify after the next switch
+
+Both now start with the niri session. Ferdium shares TickTick's at-startup
+rule (right monitor) and Claude Desktop has its own (centre monitor). Claude
+Desktop's app-id is already verified; Ferdium's is the unverified
+`(?i)ferdium$` from §22.
+
+1. [ ] With Ferdium open, check `niri msg windows`: its app-id should match
+   `(?i)ferdium$`. Fix the regex in `niri-settings.nix` if it doesn't (the
+   §22 block-out uses the same one).
+2. [ ] Log out and back in. Ferdium should open on the right monitor and
+   Claude Desktop on the centre one, neither of them focused.
+3. [ ] Mid-session, quit and relaunch each by hand. Each should open on the
+   current workspace, focused.
