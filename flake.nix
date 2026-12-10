@@ -271,10 +271,10 @@
               # to a live build. update-apps.yml moves this pin via
               # .github/scripts/opera-bump.sh, which edits these lines.
               operaBrowser = opera-flake.packages.x86_64-linux.opera.overrideAttrs (_old: rec {
-                version = "141.0.6089.55";
+                version = "142.0.6098.32";
                 src = nixpkgs.legacyPackages.x86_64-linux.fetchurl {
                   url = "https://download3.operacdn.com/ftp/pub/opera/desktop/${version}/linux/opera-stable_${version}_amd64.deb";
-                  hash = "sha256-rW4wIcN8P/WFvydLuKWRmaHnxlwv8m+fIZsmXefrZdI=";
+                  hash = "sha256-iMk4up/KWu69EARy3ueXW14eHm1COkqW7RCXutftj1U=";
                 };
               });
             };
