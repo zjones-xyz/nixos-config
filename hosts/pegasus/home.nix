@@ -102,6 +102,8 @@ in
     pkgsApps.qwen-code
     kimiCli
     hermesAgent
+    # On PATH for the shell; Claude Desktop's FHS env carries its own below.
+    uv
     # ChatGPT desktop: nixpkgs' `chatgpt` package unpacks a .dmg and is
     # darwin-only (see hosts/serenity, via modules/darwin/homebrew.nix) —
     # OpenAI ships no official Linux client. The only Linux option is a
