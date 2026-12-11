@@ -1067,6 +1067,21 @@ Rationale: DECISIONS.md, "Exposed apps on the fast lane".
        Slack, Signal and Zoom. A newer app over the system's NVIDIA userspace
        is the first suspect if one fails to render.
 
+## #176 Bambuddy's CA in Bambu Studio's `printer.cer`
+
+`home.nix` appends Bambuddy's CA to `pkgsApps.bambu-studio`'s `printer.cer` in
+`postInstall`. Bambu Studio already builds locally (GL override), so this
+costs no cache hit; Orca keeps its bwrap bind-mount (§#166).
+
+1. [ ] Switch, then check the last entry is `CN=Virtual Printer CA …` with the
+       fingerprint Bambuddy shows:
+       ```sh
+       cer=$(dirname "$(readlink -f "$(which bambu-studio)")")/../share/BambuStudio/cert/printer.cer
+       while openssl x509 -noout -subject -sha256 -fingerprint; do :; done < "$cer"
+       ```
+2. [ ] Connect Bambu Studio to VP-athena (.95) and confirm it no longer fails
+       with `code=-1`.
+
 ## #214 Dux Shell 2.0 — verify after the first switch
 
 The first launch of Dux 2.0 moves `DankMaterialShell/` to `dms/` under

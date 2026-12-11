@@ -346,8 +346,17 @@ in
     # flake.nix.
     operaBrowser
     # withNvidiaGLWorkaround fixes the blank Prepare/Preview build plate on
-    # this host's NVIDIA GPU (nixpkgs#522161) — keep it.
-    (pkgsApps.bambu-studio.override { withNvidiaGLWorkaround = true; })
+    # this host's NVIDIA GPU (nixpkgs#522161) — keep it. That already makes it
+    # a local build, so Bambuddy's CA goes into its printer.cer in the package
+    # rather than through Orca's bwrap (MANUAL-STEPS §#176).
+    ((pkgsApps.bambu-studio.override { withNvidiaGLWorkaround = true; }).overrideAttrs (old: {
+      postInstall = (old.postInstall or "") + ''
+        cer=$out/share/BambuStudio/cert/printer.cer
+        test -f "$cer"
+        [ -z "$(tail -c1 "$cer")" ] || echo >> "$cer"
+        cat ${../../certs/bambuddy-vp-ca.crt} >> "$cer"
+      '';
+    }))
     # No GL workaround (its Zink route regresses Orca; DECISIONS.md), but its
     # WebKit pages render black on NVIDIA without this one variable.
     # Bambuddy's CA: Orca's network plugin trusts printers only via the

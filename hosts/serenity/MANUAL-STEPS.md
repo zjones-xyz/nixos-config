@@ -51,3 +51,17 @@ it until the next switch.
        launched-before app normally doesn't care, but a freshly upgraded
        (quarantined) one may be refused as "damaged". If so,
        `xattr -dr com.apple.quarantine /Applications/OrcaSlicer.app`.
+
+## #176 Bambuddy's CA in Bambu Studio's `printer.cer`
+
+`modules/darwin/slicer-certs.nix` now also appends the CA to
+`/Applications/BambuStudio.app`, on the same terms as OrcaSlicer (§#166).
+
+1. [ ] Switch, fully quit Bambu Studio (Cmd+Q), then check the last entry is
+       `CN=Virtual Printer CA …` with the fingerprint Bambuddy shows:
+       ```sh
+       while openssl x509 -noout -subject -sha256 -fingerprint; do :; done \
+         < /Applications/BambuStudio.app/Contents/Resources/cert/printer.cer
+       ```
+2. [ ] Launch it. If a freshly upgraded (quarantined) app is refused as
+       "damaged": `xattr -dr com.apple.quarantine /Applications/BambuStudio.app`.
