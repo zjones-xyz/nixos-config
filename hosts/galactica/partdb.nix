@@ -12,7 +12,7 @@
 # tailnet name stays flat while Traefik/DNS get the subdomain grouping.
 
 let
-  image = "jbtronics/part-db1:2.18.0";
+  image = "jbtronics/part-db1:2.21.3";
   dataDir = "/tank/appdata/partdb";
   port = 3023;
   publicDomain = "maker.zjones.dev";
@@ -52,6 +52,10 @@ in
     environment = {
       DATABASE_URL = "sqlite:///%kernel.project_dir%/var/db/app.db";
       APP_ENV = "docker";
+      # Upstream's entrypoint applies pending Doctrine migrations on start,
+      # after writing a DB backup to uploads/.automigration-backup/. Off by
+      # default, which makes every schema-changing bump a manual `docker exec`.
+      DB_AUTOMIGRATE = "true";
       # NOT set: DATABASE_SQLITE_ENFORCE_FOREIGN_KEYS — upstream's own
       # warning is "only enable on a fresh database", and this one is
       # restored, not fresh.
