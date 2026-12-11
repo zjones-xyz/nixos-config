@@ -2288,3 +2288,37 @@ creates `/tank/arm` as a plain directory on tank's root dataset.
    scoped.
 10. [ ] **Dashboard.** Confirm the `ARM` entry in Media Management renders
     (`sh-automatic-ripping-machine.png`) and its status dot is green.
+
+## #293 Disk and pool alerts to ntfy — owner steps
+
+No secret: memory-alpha's ntfy takes anonymous publishes from the LAN
+(DECISIONS.md §12).
+
+1. [ ] **Before the switch: subscribe.** In the ntfy app, add topic `disks` on
+   server `https://ntfy.monitor.zjones.dev`, at high priority. The phone has
+   to reach that server (LAN or VPN) to receive anything.
+2. [ ] **Switch galactica** (pegasus and memory-alpha may follow whenever:
+   their smartd hook is regenerated but does the same thing).
+3. [ ] **Test smartd.** This sends one test warning for a single disk through
+   the real hook. Expect a push titled `SMART galactica: /dev/sda *…`:
+   ```sh
+   C=$(systemctl cat smartd | grep -o '/nix/store/[^ ]*smartd.conf')
+   T=$(mktemp)
+   echo "/dev/sda $(grep -m1 -o -- '-m <nomailer> -M exec [^ ]*' "$C") -M test" > "$T"
+   sudo smartd -q onecheck -c "$T"; rm -f "$T"
+   sudo rm -f /var/lib/smartd-motd/*EmailTest   # drop the test's login line
+   journalctl -t ntfy-send --since -10min        # empty = the push went out
+   ```
+4. [ ] **Test ZED** on a throwaway file-backed pool, never `tank`. Expect a
+   "scrub finished" push and then a "device fault" push for `zedtest`:
+   ```sh
+   systemctl is-active zfs-zed
+   truncate -s 128M /tmp/zt1 /tmp/zt2
+   sudo zpool create zedtest mirror /tmp/zt1 /tmp/zt2
+   sudo zpool scrub -w zedtest
+   sudo zpool offline -f zedtest /tmp/zt2
+   sleep 5; sudo zpool destroy zedtest; rm -f /tmp/zt1 /tmp/zt2
+   journalctl -u zfs-zed --since -10min | grep -i -E 'ntfy|error'
+   ```
+5. [ ] **On the 1st of next month**, a scrub-finished push for `tank` should
+   arrive. If none does, the alert path is broken (DECISIONS.md §12).

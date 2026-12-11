@@ -589,6 +589,32 @@ bookmark's text and images. The free tier ran for one evening (2026-11-12).
 Swapping is environment variables in `karakeep.nix` plus a re-embed, since
 vector dimensions differ between models.
 
+## 12. Disk and pool faults push to ntfy, anonymously
+
+**smartd warnings and ZED events (vdev DEGRADED/FAULTED/REMOVED/UNAVAIL,
+checksum/I/O errors, every scrub and resilver finish) go to the `disks` topic
+on memory-alpha's ntfy, `https://ntfy.monitor.zjones.dev`. No token.**
+
+*Why push at all:* the special vdev is a 3-way mirror of commodity SSDs, on the
+bet that their failures are independent. That bet only pays if the first
+failure is replaced before the second, and a login message waits for a login.
+
+*Why no token:* the server has no auth configured and accepted an anonymous
+publish from the LAN (2026-12-05); the name has no public DNS record, so only
+the LAN (galactica's AdGuard rewrite) reaches it. The *arrs publish the same
+way (#206).
+
+*Why verbose ZED:* a clean monthly scrub posts too, so a month with no scrub
+message means the path is broken, not that all is well.
+
+*Known gap:* a phone only receives while it can reach the server (LAN or
+VPN). And memory-alpha is a single point. If it, Traefik or the AdGuard
+rewrite is down, pushes fail; smartd's still reaches the login message, and
+both log the failure (`journalctl -t ntfy-send`, `-u zfs-zed`).
+
+*Reopen if:* the server gains auth (token via sops, `ZED_NTFY_ACCESS_TOKEN`),
+or ntfy becomes reachable from outside the LAN.
+
 ## Carried forward from the VFIO plan
 
 Constraints and findings that were established under the previous design and
