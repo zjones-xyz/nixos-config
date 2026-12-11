@@ -43,6 +43,15 @@ in
     '';
   };
 
+  # smartd takes a single mailer; a module that also wants the warning (alerts.nix)
+  # overrides `mailer` and calls this hook from its own.
+  options.homelab.smart.motdMailer = lib.mkOption {
+    type = lib.types.str;
+    internal = true;
+    readOnly = true;
+    default = "${motdHook}/bin/smartd-motd-hook";
+  };
+
   options.homelab.smart.selfTests = lib.mkOption {
     type = lib.types.nullOr lib.types.str;
     default = null;
@@ -89,7 +98,7 @@ in
     (lib.mkIf config.homelab.smart.monitor {
       services.smartd.notifications.mail = {
         enable = true;
-        mailer = "${motdHook}/bin/smartd-motd-hook";
+        mailer = lib.mkDefault config.homelab.smart.motdMailer;
       };
       environment.systemPackages = [ motdHook ];
       systemd.tmpfiles.rules = [ "d ${motdDir} 0755 root root m:3d" ];
@@ -97,7 +106,6 @@ in
     })
   ];
 
-  # ⟨Follow-up: also route smartd alerts to ntfy, from motdHook above (it is
-  # notifications.mail.mailer now). Not wired yet — the cross-host ntfy URL is
-  # unverified, and a guessed endpoint fails silently.⟩
+  # Alerts: on hosts that set homelab.alerts.enable, alerts.nix sends smartd's
+  # mail notification to ntfy as well as to the MOTD hook above.
 }

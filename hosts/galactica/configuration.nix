@@ -30,6 +30,7 @@
     ../../modules/nixos/traefik-galactica.nix
     ../../modules/nixos/newt.nix
     ../../modules/nixos/tsdproxy.nix
+    ../../modules/nixos/alerts.nix
     ./borgmatic.nix
     ./homepages.nix
     ./nixflix.nix
@@ -421,6 +422,9 @@
   boot.zfs.devNodes = "/dev/mapper";
   boot.zfs.extraPools = [ "tank" ];
   systemd.services."zfs-import-tank" = {
+    # crypttab is `nofail`, so a missing member imports degraded or not at all
+    # without stopping boot; ZED reports the former, this the latter.
+    onFailure = [ "notify-failure@%n.service" ];
     # Names must match the crypttab above; `-` escapes to \x2d in unit names.
     after = [
       "cryptsetup.target"
@@ -617,6 +621,10 @@
     device = "/dev/disk/by-id/ata-CT480BX500SSD1_2422E8B6768C";
     options = "-i 5 -R 5!";
   }];
+
+  # ZED pool events, smartd warnings and the onFailure hooks below → the
+  # homelab-alerts topic on memory-alpha's ntfy. MANUAL-STEPS.md §#209.
+  homelab.alerts.enable = true;
 
   # Flipped after staging issuance was proven (which is what the flag is
   # for). Separate cert storage per CA, so this is freely reversible.
