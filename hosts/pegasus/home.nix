@@ -67,7 +67,7 @@ in
   # allowUnfree is already set globally in modules/nixos/common.nix, which
   # pegasus imports — vscode/google-chrome/vivaldi/1Password/discord/spotify/
   # obsidian/operaBrowser are all unfree and need it; firefox/signal-desktop/
-  # openscad/streamdeck-ui/floorp-bin/zenBrowser are free/open. `pkgsApps.*`
+  # openscad/streamdeck-ui/zenBrowser are free/open. `pkgsApps.*`
   # (the nixpkgs-apps input, see flake.nix) is a separate instance with its
   # own allowUnfree — ticktick and bambu-studio there are unfree. Browsers
   # and web-facing Electron apps come from it too (DECISIONS.md: "Exposed
@@ -81,9 +81,6 @@ in
     pkgsApps.google-chrome
     firefox
     pkgsApps.vivaldi
-    # nixpkgs' upstream `floorp` was replaced with this prebuilt variant —
-    # building it from source became unfeasible starting with its 12.x line.
-    floorp-bin
     claude-code
     antigravity
     # Google's terminal coding agent, the CLI counterpart to claude-code
