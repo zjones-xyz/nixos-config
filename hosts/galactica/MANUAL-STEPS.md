@@ -165,6 +165,8 @@ containers once the *arr stack is running, independent of the size cap.
 
 ## 6. Tower's UPS
 
+➜ **Superseded by §#294**, which adopts this draft and runs it in one window with the `s-768C` swap.
+
 galactica is to be the NUT server (the UPS plugs in here; memory-alpha is
 already a live client via `modules/nixos/nut-client.nix`). The config below
 was drafted in `configuration.nix` and moved here until the hardware step is
@@ -2288,3 +2290,108 @@ creates `/tank/arm` as a plain directory on tank's root dataset.
    scoped.
 10. [ ] **Dashboard.** Confirm the `ARM` entry in Media Management renders
     (`sh-automatic-ripping-machine.png`) and its status dot is green.
+
+## #294 Replace `s-768C` with `s-3296`; galactica serves the UPS — one maintenance window
+
+Two changes that share one power-off. `s-3296` (Patriot P210 512 GB) takes
+`s-768C`'s place in `tank`'s special vdev, by the §21 procedure: open the new
+disk beside the old one, `zpool replace`, then retire the old one. Only ~9 GiB
+lives on the special vdev, so the resilver takes minutes. The rack UPS, an APC
+Back-UPS Pro BR1500G (secondhand, new battery), moves onto galactica's USB and
+galactica becomes the NUT server. This replaces §6, whose draft this PR adopts.
+Only steps 4–8 need the machine off; everything else runs live.
+
+**Before the window**
+
+1. [ ] **`nut/upsmonPassword` into `secrets/galactica.yaml`**, the same value as
+   in `secrets/memory-alpha.yaml`. galactica.yaml opens only with galactica's or
+   serenity's key; on galactica, `SOPS_AGE_KEY=$(sudo ssh-to-age -private-key
+   -i /etc/ssh/ssh_host_ed25519_key) sops secrets/galactica.yaml`. Without this
+   key the system will not build.
+2. [ ] **Pre-build on galactica** so a mistake shows up before the downtime:
+   `git fetch && git switch galactica-special-swap-ups && nixos-rebuild build
+   --flake .#galactica`. Don't switch yet: the crypttab line's disk doesn't exist.
+3. [ ] **Data cable.** The BR1500G's data port is RJ45-shaped but needs APC's
+   USB cable (`940-0127`); an Ethernet cable will not work.
+4. [ ] **Decide what goes on the battery outlets.** galactica, plus memory-alpha
+   and the switch between them if memory-alpha is to shut down cleanly too:
+   its FSD signal arrives over the network, so the switch has to stay up.
+
+**Downtime**
+
+5. [ ] Power off (memory-alpha first if it is moving). Put `s-3296` on a free
+   LSI lead (ports 2–7). **Leave `s-768C` connected.** Move the power cords to
+   the battery outlets and connect the USB data cable.
+6. [ ] **BIOS: restore on AC power loss = Power On** (on Supermicro X9 boards,
+   usually Advanced → Boot Feature). `ups-killpower` turns the UPS output off at
+   the end of an FSD shutdown; this setting is what brings the host back when
+   mains returns. Root is LUKS, so it then waits for `unlock-tower`.
+7. [ ] Boot and unlock. **Read the P210's serial:**
+   `sudo smartctl -i /dev/disk/by-id/ata-Patriot_P210_*`. If its last four are
+   not `3296`, stop here: rename `special-3296` in #294 and #295
+   before going on, and the ID follows (`docs/DISK-DRAWER.md`).
+8. [ ] **`nut-scanner -U`** must show `driver = "usbhid-ups"` (vendor `051D`).
+   Anything else: change `driver` in `configuration.nix`.
+
+**Live — no further downtime**
+
+9. [ ] **Partition, a byte-for-byte copy of `s-8162`'s layout** (420 GiB from
+   sector 2048, LUKS type, the rest left free as overprovisioning). This
+   overwrites the P210's partition table, so check `$d` first:
+   ```sh
+   d=/dev/disk/by-id/ata-Patriot_P210_512GB_<serial>
+   printf 'label: gpt\nstart=2048, size=880803840, type=CA7D7CCB-63ED-4C53-861C-1742536059CC, name=galactica-special-3296\n' \
+     | sudo sfdisk "$d"
+   ```
+10. [ ] **LUKS it like the other members**, with the UUID this PR's crypttab
+    line expects. Parameters are `s-8162`'s, read 2026-12-05:
+    ```sh
+    sudo cryptsetup luksFormat --type luks2 --cipher aes-xts-plain64 --key-size 512 \
+      --sector-size 512 --pbkdf argon2id --uuid ca56976c-5883-453a-93f9-d6566551be5f \
+      --key-file /run/secrets/luks/arrayKeyFile "$d-part1"
+    sudo cryptsetup luksAddKey --key-file /run/secrets/luks/arrayKeyFile "$d-part1"  # slot 1: fleet recovery passphrase
+    sudo cryptsetup luksDump "$d-part1"   # slots 0 and 1; compare with special-8162's
+    sudo cryptsetup open --allow-discards --key-file /run/secrets/luks/arrayKeyFile "$d-part1" special-3296
+    ```
+11. [ ] **Switch** (`sudo nixos-rebuild switch --flake .#galactica`). Before
+    the replace, so a reboot during it reopens both disks.
+12. [ ] **`sudo zpool replace tank special-768C /dev/mapper/special-3296`**, then
+    `zpool status tank` until the resilver finishes. `special-768C` detaches by
+    itself at the end.
+13. [ ] **The UPS answers.** `upsc ups@localhost` reads `ups.status: OL` with a
+    sane `battery.charge` and `battery.runtime`. On memory-alpha,
+    `upsc ups@tower.internal` reads the same and `journalctl -u upsmon -b` shows
+    it logged in. Optional: pull the UPS's mains plug for a minute and watch
+    `OB` then `OL` on both. Don't run `upsmon -c fsd` unless you want everything
+    to shut down.
+
+**Retire `s-768C`**
+
+14. [ ] **#295: drop `special-768C`** (crypttab line, import ordering,
+    smartd override). Switch, then cold-boot once, pulling `s-768C` off its LSI
+    lead while powered off. Before that, `sudo cryptsetup close special-768C` and
+    `sudo cryptsetup luksErase` its partition. `tank` must import ONLINE with
+    `special-3296`.
+15. [ ] **Docs** (straight to `main`): `HARDWARE-MAP.md` rows and port for
+    `s-3296` in and `s-768C` out, its §5 caddy label list; `DISK-DRAWER.md`
+    rows swapped, keeping `s-768C`'s attr-5 note; `fleet-inventory` locations.
+    Print the `s-3296` caddy label.
+
+**Optional, after the window — small files onto the special vdev** (`DECISIONS.md` §#294)
+
+16. [ ] **Set the threshold pool-wide.** `tank/appdata` keeps its own `64K`:
+    ```sh
+    sudo zfs set special_small_blocks=32K tank
+    zfs get -r -o name,value,source special_small_blocks tank   # appdata 64K local, the rest 32K inherited
+    ```
+    Only new writes follow it.
+17. [ ] **Move existing small files**, one dataset at a time, on the ones you
+    browse. Read the special vdev's `ALLOC` in `zpool list -v tank` before and
+    after; expect a few GiB, not tens.
+    ```sh
+    sudo zfs rewrite -P -r -x /tank/sort/public
+    sudo zfs rewrite -P -r -x /tank/photos/immich_archived
+    ```
+    `-P` keeps blocks' logical birth times (`physical_rewrite` is enabled on
+    `tank`), so they don't show up as changed in snapshots or incremental sends.
+    Skip the cold `backups/*` unless browsing them turns out to be slow.
