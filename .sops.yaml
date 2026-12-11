@@ -1,15 +1,15 @@
 # sops-nix key configuration.
 #
-# To add memory-alpha's age key:
-#   1. On the machine: ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub
-#   2. Paste the output as the `age` value below.
+# Every key is a post-quantum age key (age1pq1…). A host generates its own on
+# first activation (modules/nixos/sops-age-pq.nix); print it on the host with
+#   sudo age-keygen -y /var/lib/sops-nix/key.txt
+# and paste it as that host's value below. Never add a classical age1… key.
+#
+# ⚠ Until docs/PQ-MIGRATION.md phase 2, the values below are still the old
+# classical keys.
 #
 # To create/edit secrets:
 #   sops secrets/memory-alpha.yaml
-#
-# hopper's age key: same procedure on the Pi —
-#   ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub
-# then replace the placeholder below and run `sops updatekeys secrets/hopper.yaml`.
 
 keys:
   - &admin age10xxhjwmlntkw3q7wggqhq3jvjr0eycscrtdknpf7kw6mmmy75p0syt2twm

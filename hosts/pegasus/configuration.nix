@@ -170,10 +170,8 @@
   boot.initrd.availableKernelModules = lib.mkAfter [ "r8169" ];
 
   # ── sops-nix ────────────────────────────────────────────────────────────────
-  # Uses the host's SSH ed25519 key as the age identity. After first boot:
-  #   ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub
-  # then replace the pegasus placeholder in .sops.yaml and run
-  #   sops updatekeys secrets/pegasus.yaml
+  # Identity: the PQ key from modules/nixos/sops-age-pq.nix. The SSH-derived
+  # key below stays only until docs/PQ-MIGRATION.md phase 2.
   sops = {
     defaultSopsFile = ../../secrets/pegasus.yaml;
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
