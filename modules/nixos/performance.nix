@@ -6,9 +6,9 @@
   # not a verdict; the intent is to return. `scheduler` is deliberately left
   # set (inert while disabled) so the previously-running choice isn't lost.
   # With the service off the kernel simply runs its in-tree EEVDF default.
-  services.scx = {
+  services.scx-loader = {
     enable = false;
-    scheduler = "scx_lavd";
+    config.default_sched = "scx_lavd";
   };
 
   # ── Memory pressure / swap ──────────────────────────────────────────────────
@@ -40,10 +40,24 @@
   systemd.services.nix-daemon.serviceConfig.MemoryHigh = "40G";
 
   # ananicy-cpp auto-applies nice/ioprio/cgroup rules per process (desktop
-  # responsiveness under load).
+  # responsiveness under load). Rules: the nefelim4ag set the removed `ananicy`
+  # package shipped — NOT CachyOS's, which idles nix-daemon (DECISIONS.md,
+  # nix-daemon build limits).
   services.ananicy = {
     enable = true;
     package = pkgs.ananicy-cpp;
+    rulesProvider = pkgs.runCommand "ananicy-rules-nefelim4ag" { } ''
+      mkdir -p $out/etc
+      cp -r ${pkgs.fetchFromGitHub {
+        owner = "nefelim4ag";
+        repo = "ananicy";
+        rev = "1e2cc9a62ba3b6793e59da66aa0039f89e1ad49f";
+        hash = "sha256-nHp47eYI36edka+cBMzayPHEflAzpgLx0VehhsyYpwI=";
+      }}/ananicy.d $out/etc/ananicy.d
+      chmod -R u+w $out/etc/ananicy.d
+      # What upstream's Makefile never installed; ananicy-cpp would load these.
+      rm -r $out/etc/ananicy.d/rules.broken $out/etc/ananicy.d/00-default/wine/README
+    '';
   };
 
   services.fstrim.enable = true;

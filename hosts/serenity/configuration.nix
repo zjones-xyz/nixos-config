@@ -59,6 +59,6 @@
   # share is wanted here.
 
   # nix-darwin state version (integer, unlike NixOS). 7 is the current max for
-  # nix-darwin-26.05 (config.system.maxStateVersion); valid range is 1–7.
+  # nix-darwin-26.11 (config.system.maxStateVersion); valid range is 1–7.
   system.stateVersion = 7;
 }

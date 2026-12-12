@@ -2,10 +2,10 @@
   description = "zjones homelab NixOS configuration";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -26,10 +26,10 @@
     };
 
     # nix-darwin for the Mac (Serenity). nix-darwin uses release branches that
-    # must match the nixpkgs release — nix-darwin-26.05 pairs with nixpkgs 26.05
+    # must match the nixpkgs release — nix-darwin-26.11 pairs with nixpkgs 26.11
     # (master is a newer release and is rejected by nix-darwin's release check).
     nix-darwin = {
-      url = "github:nix-darwin/nix-darwin/nix-darwin-26.05";
+      url = "github:nix-darwin/nix-darwin/nix-darwin-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -54,8 +54,8 @@
 
     # Dux Shell (DMS; DankMaterialShell until 2.0, used on pegasus, layered on
     # Niri) — a Quickshell-based desktop shell. nixpkgs' dms-shell lags (1.6.x)
-    # so it comes from its own flake. Quickshell itself IS in nixpkgs 26.05
-    # (0.3.0, meets DMS's stated minimum) so no separate quickshell input is
+    # so it comes from its own flake. Quickshell itself IS in nixpkgs 26.11
+    # (0.3.2, meets DMS's stated minimum) so no separate quickshell input is
     # needed — only DMS's own flake, for its NixOS module and package build.
     dank-material-shell = {
       url = "git+https://github.com/duxlabs-dev/dux-shell.git";
@@ -137,7 +137,7 @@
     # nixpkgs-apps once hermes or nixpkgs moves: #252.
     nixpkgs-hermes.url = "git+https://github.com/NixOS/nixpkgs.git?ref=nixos-unstable&rev=1d060086d60cb76a40cf37109f979d88a5bd6396&shallow=1";
 
-    # Apps that should move faster than the 26.05 system — deliberately NOT
+    # Apps that should move faster than the 26.11 system — deliberately NOT
     # inputs.nixpkgs.follows. Handed to every host's Home Manager as
     # `pkgsApps` (appsForHm below); kernel, services and everything else stay
     # on `nixpkgs`. Policy for what goes here: docs/NIXPKGS-APPS.md.
