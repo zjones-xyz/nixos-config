@@ -224,6 +224,9 @@ in
     # Starfield and Cyberpunk. Vortex is Windows-only and the Nexus Mods App
     # was discontinued — DECISIONS.md "Limo as the mod manager".
     limo
+    # Second native mod manager, alongside Limo — DECISIONS.md "Amethyst
+    # beside Limo". `-unfree` is the same app with RAR-capable 7zz.
+    amethyst-mod-manager-unfree
 
     # Parametric GUI CAD, pairs with openscad (script-only) in the 3D-printing
     # pipeline.
