@@ -2034,5 +2034,5 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   *`-unfree` variant:* identical but for RAR support in its bundled 7zz;
   many Nexus mods ship as `.rar`. Unfree, so Hydra doesn't cache it and it
   builds on the host.
-  *From `pkgsApps`:* 26.11 on `main` doesn't carry it yet. Move it to `pkgs`
-  once the release has the `-unfree` attribute (`docs/NIXPKGS-APPS.md`).
+  *From `pkgs`, not `pkgsApps`:* 26.11 carries 2.6.4, the same as unstable,
+  so the app lane buys nothing (`docs/NIXPKGS-APPS.md`).

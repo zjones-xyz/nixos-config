@@ -226,7 +226,7 @@ in
     limo
     # Second native mod manager, alongside Limo — DECISIONS.md "Amethyst
     # beside Limo". `-unfree` is the same app with RAR-capable 7zz.
-    pkgsApps.amethyst-mod-manager-unfree
+    amethyst-mod-manager-unfree
 
     # Parametric GUI CAD, pairs with openscad (script-only) in the 3D-printing
     # pipeline.
