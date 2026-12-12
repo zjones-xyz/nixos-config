@@ -345,6 +345,19 @@
         ];
       };
 
+      # lovelace-exp — Lenovo IdeaCentre (AMD A9-9425), headless x86 canary and
+      # likely future Home Assistant box. hosts/lovelace-exp/DECISIONS.md.
+      "lovelace-exp" = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        specialArgs = { inherit self; };
+        modules = [
+          ./hosts/lovelace-exp/configuration.nix
+          home-manager.nixosModules.home-manager
+          (appsForHm "x86_64-linux")
+          sops-nix.nixosModules.sops
+        ];
+      };
+
       # galactica-live-iso — throwaway live ISO built to de-risk the migration
       # (hosts/galactica/live-iso.nix has the build/flash commands). Not the
       # real host and never becomes it.
