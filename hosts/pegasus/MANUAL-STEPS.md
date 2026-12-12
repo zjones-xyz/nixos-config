@@ -674,6 +674,14 @@ Discord's sandbox with ffmpeg: `h264_nvenc` encodes, while `h264_cuvid` and
 A 30+ minute share on 2026-12-04 with the shim in place left no new
 coredumps.
 
+**Update 2026-12-12 (#280): NixOS 26.11 moves the driver to 620.73.04.**
+The shim's sandboxed ffmpeg check was done on 595.71/595.112 only. On 620 the
+evidence so far is a working share after the post-switch reboot, with no
+coredumps since. Steps 5 and 6 close that gap. Before the reboot every share
+died with the #290 signature (`no more input formats`). The cause was the
+595 kernel module still loaded under 620 userspace, which kills NVENC
+system-wide. Judge NVIDIA apps only after rebooting into a new driver major.
+
 **Some games freeze within the first minute or two if unfocused on start.**
 Matches the open bug https://github.com/Supreeeme/xwayland-satellite/issues/201 —
 X11 games under xwayland-satellite desync when unfocused and can freeze
@@ -735,6 +743,13 @@ To try, roughly cheapest-first:
 4. [ ] Check https://github.com/Supreeeme/xwayland-satellite/issues/201
    occasionally; once fixed and the nixpkgs package carries it, step 3
    becomes unnecessary for the unfocused-freeze.
+5. [ ] On driver 620, repeat #290's sandboxed check: ffmpeg inside the
+   built Discord bwrap wrapper. `h264_nvenc` should encode, while
+   `h264_cuvid` and `-hwaccel cuda` decode are refused
+   (`CUDA_ERROR_NOT_SUPPORTED`). Software decode should still work.
+6. [ ] On driver 620, run a 30+ minute share, then check
+   `coredumpctl list | grep -i discord`. Read any dump as step 1 describes:
+   only a top frame in `libnvcuvid` means the shim failed.
 
 ## 22. Stream privacy block-outs — verify app-ids on real hardware
 
