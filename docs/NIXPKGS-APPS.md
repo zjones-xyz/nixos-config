@@ -1,6 +1,6 @@
 # The app lane (`nixpkgs-apps`)
 
-The fleet runs on nixos-26.05. Apps that have to move faster than the
+The fleet runs on nixos-26.11. Apps that have to move faster than the
 release, or that the release doesn't carry at all, come from a second nixpkgs
 on nixos-unstable. This page holds the fleet-wide policy. The history of what
 moved and why stays in `hosts/pegasus/DECISIONS.md`, where the lane started.
