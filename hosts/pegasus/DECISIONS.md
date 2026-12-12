@@ -2014,7 +2014,7 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   (`docs/NIXPKGS-APPS.md`). Move it there only if a newer release lands on
   unstable first.
 
-- **Amethyst beside Limo, 2026-12-11 (#PRNUM)** — a second native mod
+- **Amethyst beside Limo, 2026-12-11 (#302)** — a second native mod
   manager, alongside Limo rather than replacing it. *alt:* Deployd
   (Rust/GTK4, Bethesda and REDEngine games), which was asked for first. Its
   author withdrew it: the GitHub repo is gone and the Nexus page has been
