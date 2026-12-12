@@ -308,7 +308,13 @@ in
     # relicensed to proprietary freeware at v0.21.0 (disputed legitimacy,
     # hence nixpkgs' license = unfree), Vicinae is GPL-3.0 and runs actual
     # Raycast extensions natively.
-    albert
+    # Qt 6.12.1 dropped the QFileInfo include this file relied on; remove
+    # the override once nixpkgs' albert builds against it.
+    (albert.overrideAttrs (old: {
+      postPatch = (old.postPatch or "") + ''
+        sed -i '1i #include <QFileInfo>' src/icon/filetypeicon.cpp
+      '';
+    }))
     vicinae
   ] ++ [
     # Claude Desktop — not in nixpkgs (Anthropic's official Linux beta only
