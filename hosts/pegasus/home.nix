@@ -115,18 +115,6 @@ in
           ''--ro-bind ${nvcuvidNoDecode}/lib/libnvcuvid.so.1 "$(${pkgs.coreutils}/bin/readlink -f /run/opengl-driver/lib/libnvcuvid.so.1)"''
         ];
       });
-      # The build_info.json half of nixpkgs#596428: from 1.0.171 Discord only
-      # finds its bundled modules through it. Drop once the lane carries it (#291).
-      unwrappedDiscord = pkgsApps.discord.unwrappedDiscord.overrideAttrs (old: {
-        nativeBuildInputs = old.nativeBuildInputs ++ [ pkgsApps.jq ];
-        postInstall = (old.postInstall or "") + ''
-          for app in $out/opt/*/; do
-            jq --arg root "''${app}modules" '. + { disableUpdater: true, localModulesRoot: $root }' \
-              "$app/resources/build_info.json" > build_info.json
-            install -m444 build_info.json "$app/resources/build_info.json"
-          done
-        '';
-      });
     })
     pkgsApps.ferdium
     pkgsApps.signal-desktop
