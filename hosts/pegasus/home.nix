@@ -83,13 +83,7 @@ in
     pkgsApps.vivaldi
     claude-code
     antigravity-ide
-    # Google's terminal coding agent, the CLI counterpart to claude-code
-    # above — nixpkgs' own npm-sourced build (gemini-cli-bin, the prebuilt
-    # binary variant, also exists but isn't used here for the same
-    # build-from-source-when-available reason claude-code isn't the -bin
-    # variant either).
-    gemini-cli
-    # More terminal coding agents. On the app lane: they ship weekly and the
+    # Terminal coding agents. On the app lane: they ship weekly and the
     # release's copies are months behind. Kimi and Hermes aren't in nixpkgs
     # and come from their upstream flakes (flake.nix; Hermes on its own pin).
     pkgsApps.codex
