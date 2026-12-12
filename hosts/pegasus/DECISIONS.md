@@ -2013,3 +2013,17 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   upstream's last release was May 2025, so the app lane buys nothing
   (`docs/NIXPKGS-APPS.md`). Move it there only if a newer release lands on
   unstable first.
+
+- **Amethyst beside Limo, 2026-12-11 (#PRNUM)** — a second native mod
+  manager, alongside Limo rather than replacing it. *alt:* Deployd
+  (Rust/GTK4, Bethesda and REDEngine games), which was asked for first. Its
+  author withdrew it: the GitHub repo is gone and the Nexus page has been
+  hidden since 2026-10-24. Only a third-party copy of the 0.9.1 beta
+  survives, with no one to fix it.
+  *Why Amethyst:* packaged in nixpkgs, actively released (2.6.4), Qt with
+  Nexus downloads, LOOT and umu/Proton tool launching.
+  *`-unfree` variant:* identical but for RAR support in its bundled 7zz;
+  many Nexus mods ship as `.rar`. Unfree, so Hydra doesn't cache it and it
+  builds on the host.
+  *From `pkgsApps`:* 26.11 on `main` doesn't carry it yet. Move it to `pkgs`
+  once the release has the `-unfree` attribute (`docs/NIXPKGS-APPS.md`).
