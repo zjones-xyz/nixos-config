@@ -1307,7 +1307,7 @@ Desktop's app-id is already verified; Ferdium's is the unverified
 3. [ ] Mid-session, quit and relaunch each by hand. Each should open on the
    current workspace, focused.
 
-## #PR Spinner — logs and Steam depot: one-off setup before the switch
+## #303 Spinner — logs and Steam depot: one-off setup before the switch
 
 Do these in a real terminal (Claude Desktop sessions have no root), **before**
 switching to this PR. Spinner is `h-P2NJ`, currently mounted by the desktop at

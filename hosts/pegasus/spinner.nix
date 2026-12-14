@@ -1,6 +1,6 @@
 # ── pegasus — "Spinner" (h-P2NJ): logs + Steam depot disk ─────────────────────
 # WD Blue 1 TB, whole-disk LUKS2 → btrfs, label `spinner`. Rationale, failure
-# modes and the one-off setup: DECISIONS.md "Spinner", MANUAL-STEPS.md §#PR.
+# modes and the one-off setup: DECISIONS.md "Spinner", MANUAL-STEPS.md §#303.
 _:
 
 let

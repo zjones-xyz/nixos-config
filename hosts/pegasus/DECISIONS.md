@@ -2037,7 +2037,7 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   *From `pkgs`, not `pkgsApps`:* 26.11 carries 2.6.4, the same as unstable,
   so the app lane buys nothing (`docs/NIXPKGS-APPS.md`).
 
-- **Spinner carries `/var/log` and the Steam depot, 2026-12-14 (#PR)** —
+- **Spinner carries `/var/log` and the Steam depot, 2026-12-14 (#303)** —
   `h-P2NJ`, a 1 TB WD Blue HDD, LUKS2 → btrfs (`spinner.nix`). `@logs` is
   mounted at `/var/log`, `@steam` at `/mnt/spinner/steam`.
   *Unlock:* a keyfile at `/etc/secrets/spinner.key` on the already-unlocked
@@ -2064,7 +2064,7 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   existing `/games/SteamLibrary` is untouched; Cyberpunk stays pinned there.
   *Steam is configured in the UI, not Nix:* the library list is
   `libraryfolders.vdf`, which Steam rewrites. Seeding it from Nix would race
-  Steam and risk the `/games` entry (MANUAL-STEPS §#PR).
+  Steam and risk the `/games` entry (MANUAL-STEPS §#303).
   *Trade-off:* an HDD is slow for loading big games. Treat Spinner as bulk
   storage for installs that don't need fast loads, not the default for
   everything.
