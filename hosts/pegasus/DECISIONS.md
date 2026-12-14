@@ -2036,3 +2036,35 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   builds on the host.
   *From `pkgs`, not `pkgsApps`:* 26.11 carries 2.6.4, the same as unstable,
   so the app lane buys nothing (`docs/NIXPKGS-APPS.md`).
+
+- **Spinner carries `/var/log` and the Steam depot, 2026-12-14 (#PR)** —
+  `h-P2NJ`, a 1 TB WD Blue HDD, LUKS2 → btrfs (`spinner.nix`). `@logs` is
+  mounted at `/var/log`, `@steam` at `/mnt/spinner/steam`.
+  *Unlock:* a keyfile at `/etc/secrets/spinner.key` on the already-unlocked
+  root, opened from the stage-2 `/etc/crypttab` — so no second passphrase.
+  *alt:* `boot.initrd.luks.devices`, which would copy the keyfile into the
+  initrd on the unencrypted ESP, defeating the encryption. *alt:* a second
+  initrd passphrase prompt, which breaks the one-SSH-unlock flow
+  (`luks-remote-unlock.nix`). The passphrase slot stays as the recovery path.
+  *Disk identity:* the LUKS UUID; mappers and `sdX` letters move.
+  *Logs at `/var/log`:* a mount moves journald and everything else that
+  writes there (btmp/wtmp, cups, samba) with no per-service config, where
+  pointing journald alone elsewhere would leave the rest on the SSD. The
+  500M/2-week journal caps in `common.nix` are unchanged.
+  *Spinner absent or locked:* every mount and the crypttab entry are `nofail`
+  with a 10 s device timeout, so boot never waits. `/var/log` then falls back
+  to the SSD directory underneath. The one wart: `systemd-journal-flush`
+  requires `/var/log`, so that boot's journal stays in RAM and is lost at
+  reboot. A boot-time hole in the logs is the price of not hanging boot.
+  *Not `/var/log` on the Spinner for crash data:* kernel panics land in the
+  journal only if the disk is up, as before on the SSD.
+  *Steam depot:* read as "where new installs and their download staging
+  land". Steam keeps `steamapps/downloading`, shader cache and Proton prefixes
+  inside the library folder, so one library on Spinner moves all of it. The
+  existing `/games/SteamLibrary` is untouched; Cyberpunk stays pinned there.
+  *Steam is configured in the UI, not Nix:* the library list is
+  `libraryfolders.vdf`, which Steam rewrites. Seeding it from Nix would race
+  Steam and risk the `/games` entry (MANUAL-STEPS §#PR).
+  *Trade-off:* an HDD is slow for loading big games. Treat Spinner as bulk
+  storage for installs that don't need fast loads, not the default for
+  everything.

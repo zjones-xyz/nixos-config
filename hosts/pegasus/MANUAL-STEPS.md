@@ -1306,3 +1306,51 @@ Desktop's app-id is already verified; Ferdium's is the unverified
    Claude Desktop on the centre one, neither of them focused.
 3. [ ] Mid-session, quit and relaunch each by hand. Each should open on the
    current workspace, focused.
+
+## #PR Spinner — logs and Steam depot: one-off setup before the switch
+
+Do these in a real terminal (Claude Desktop sessions have no root), **before**
+switching to this PR. Spinner is `h-P2NJ`, currently mounted by the desktop at
+`/run/media/z/spinner` with the top level (`subvolid=5`) showing.
+
+1. [ ] Make a keyfile on the root and enrol it. The passphrase stays as slot 0.
+       ```
+       sudo install -d -m 0700 /etc/secrets
+       sudo dd if=/dev/urandom of=/etc/secrets/spinner.key bs=64 count=1
+       sudo chmod 0400 /etc/secrets/spinner.key
+       sudo cryptsetup luksAddKey /dev/disk/by-uuid/c0396944-0704-43c2-aa01-e718145ff2cc /etc/secrets/spinner.key
+       ```
+2. [ ] Create the subvolumes on the mounted top level.
+       ```
+       sudo btrfs subvolume create /run/media/z/spinner/@logs
+       sudo btrfs subvolume create /run/media/z/spinner/@steam
+       sudo chown z:users /run/media/z/spinner/@steam
+       ```
+3. [ ] Copy the current logs across so history carries over.
+       ```
+       sudo rsync -aHAX /var/log/ /run/media/z/spinner/@logs/
+       ```
+4. [ ] Unmount Spinner from the desktop and close it (the switch reopens it as
+       `/dev/mapper/spinner`):
+       `udisksctl unmount -b /dev/mapper/luks-c0396944-0704-43c2-aa01-e718145ff2cc`,
+       then `sudo cryptsetup close luks-c0396944-0704-43c2-aa01-e718145ff2cc`.
+5. [ ] Switch, then **reboot** (a live switch mounts over the busy `/var/log`
+       and leaves running daemons writing to the old files).
+6. [ ] After the reboot: `findmnt /var/log /mnt/spinner/steam` shows both on
+       `/dev/mapper/spinner`, and `journalctl -b | head -1` shows this boot.
+       No passphrase prompt other than the root's.
+7. [ ] Fallback check, when convenient: unplug Spinner's SATA data cable and
+       boot. Boot finishes in about 10 s extra, `/var/log` is the SSD
+       directory, and `journalctl --flush` works once the disk is back.
+8. [ ] Optional, once happy: free the SSD copy of the old logs. Bind-mount the
+       root somewhere (`sudo mount --bind / /mnt/rootview`) and empty
+       `/mnt/rootview/var/log`, which the live mount hides.
+9. [ ] Steam → Settings → Storage → **+ Add Drive** → *Let me choose another
+       location* → `/mnt/spinner/steam`. Select it and choose *Make default*
+       so new installs and download staging go there. Leave `/games` listed:
+       Cyberpunk 2077 (pinned to 2.50 via its `appmanifest_1091500.acf`)
+       lives there and must stay put. Steam keeps the library list in
+       `libraryfolders.vdf`, which is why Nix can't declare it.
+10. [ ] Install something small to confirm: files appear under
+        `/mnt/spinner/steam/steamapps/`, and `/games` is unchanged.
+
