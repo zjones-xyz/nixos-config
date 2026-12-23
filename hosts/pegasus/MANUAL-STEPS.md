@@ -1321,3 +1321,31 @@ Desktop's app-id is already verified; Ferdium's is the unverified
    Claude Desktop on the centre one, neither of them focused.
 3. [ ] Mid-session, quit and relaunch each by hand. Each should open on the
    current workspace, focused.
+
+## #304 Desk UPS — cable check, first switch and shutdown test
+
+`ups.nix` shuts pegasus down when the desk UPS falls below 30% charge or
+3 minutes of runtime. It has only run against NUT's simulated UPS. Do steps
+1–3 before the switch: without the USB cable, `upsdrv.service` fails and the
+switch reports an error.
+
+1. [ ] Read the model off the UPS's label. It should be a BX1500M. If it
+       isn't, correct `description` in `ups.nix`; any APC with a USB data port
+       should still work with the same driver.
+2. [ ] Check that a USB data cable runs from the UPS's data port to
+       pegasus. `lsusb -d 051d:` should list an American Power Conversion
+       device. If it prints nothing, connect the UPS's own data cable (the
+       UPS end looks like a network plug but isn't one).
+3. [ ] `sudo nix shell nixpkgs#nut -c nut-scanner -U` should show
+       `driver = "usbhid-ups"` and `vendorid = "051D"`.
+4. [ ] Switch, then run `upsc desk@localhost`. `ups.status` should start with
+       `OL`, `battery.charge` and `battery.runtime` should have values, and
+       `battery.charge.low` and `battery.runtime.low` should read 30 and 180.
+5. [ ] Run `upsc desk@localhost battery.runtime` while a game or a model is
+       running. If it's near or under 180, pegasus will shut down as soon as
+       the power fails under that load.
+6. [ ] With work saved and the battery near full, unplug the UPS from the wall
+       for about 15 seconds, then plug it back in. `journalctl -u upsmon`
+       should show "on battery", then "on line power", and pegasus stays up.
+7. [ ] Test the shutdown itself, with everything saved: `sudo upsmon -c fsd`
+       powers pegasus off as a real low battery would. Start it again by hand.

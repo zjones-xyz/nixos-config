@@ -1,7 +1,7 @@
 # ── pegasus — clean shutdown before the desk UPS runs out ─────────────────────
 # NUT in standalone mode: the desk UPS (APC, 051d:*) is on pegasus's own USB and
 # nothing else listens. Not modules/nixos/nut.nix, which is hopper's server for
-# another UPS. Reasoning: DECISIONS.md, "Desk UPS". Checks: MANUAL-STEPS.md.
+# another UPS. Reasoning: DECISIONS.md, "Desk UPS". Checks: MANUAL-STEPS.md §#304.
 { pkgs, ... }:
 
 let

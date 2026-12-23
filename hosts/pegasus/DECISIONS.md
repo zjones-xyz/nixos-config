@@ -2037,7 +2037,7 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   *From `pkgs`, not `pkgsApps`:* 26.11 carries 2.6.4, the same as unstable,
   so the app lane buys nothing (`docs/NIXPKGS-APPS.md`).
 
-- **Desk UPS: NUT standalone, 2026-12-23.** `ups.nix` shuts pegasus down
+- **Desk UPS: NUT standalone, 2026-12-23 (#304).** `ups.nix` shuts pegasus down
   cleanly when the desk UPS runs low. pegasus is on one of its battery outlets.
   *Own file, not `modules/nixos/nut.nix` or `nut-client.nix`:* those are
   hopper's server and memory-alpha's client, each for a different UPS.
