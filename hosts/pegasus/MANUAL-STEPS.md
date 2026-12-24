@@ -1349,6 +1349,7 @@ switch reports an error.
        should show "on battery", then "on line power", and pegasus stays up.
 7. [ ] Test the shutdown itself, with everything saved: `sudo upsmon -c fsd`
        powers pegasus off as a real low battery would. Start it again by hand.
+
 ## #280 NixOS 26.11 — after the next switch
 
 pegasus has run 26.11 since 2026-12-12. Its driver checks are §21 steps 5–6.

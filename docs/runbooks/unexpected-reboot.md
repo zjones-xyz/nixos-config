@@ -55,8 +55,9 @@ as you have a confident cause.
 - Check whether the host has UPS monitoring (memory-alpha is a NUT client via
   `modules/nixos/nut-client.nix`; the server side is pending on galactica —
   its `MANUAL-STEPS.md` §6. pegasus watches its own desk UPS via
-  `hosts/pegasus/ups.nix`: `journalctl -b -1 -u upsmon`). If not, power-loss is a live hypothesis —
-  check any circuit-level or smart-plug power log if one exists.
+  `hosts/pegasus/ups.nix`: `journalctl -b -1 -u upsmon`). If not,
+  power-loss is a live hypothesis — check any circuit-level or smart-plug
+  power log if one exists.
 - `sudo smartctl -a /dev/<root-disk>` — reallocated/pending sectors or
   other SMART trip flags.
 - Physically: check a KVM/BIOS POST log or EFI event log if accessible,
