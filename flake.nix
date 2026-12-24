@@ -110,6 +110,16 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # microvm.nix (pegasus) — only its guest module and VM runner, for the
+    # eval sandbox (modules/nixos/eval-sandbox); its host module is unused.
+    # `spectrum` only feeds a graphics variant we never build, and its server
+    # isn't reachable from CI-like sandboxes, so point it at nixpkgs.
+    microvm = {
+      url = "git+https://github.com/microvm-nix/microvm.nix.git";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.spectrum.follows = "nixpkgs";
+    };
+
     # HushMic (pegasus) — noise-suppressing PipeWire virtual mic. Not in
     # nixpkgs; this is the upstream author's own flake. Follows nixpkgs-apps,
     # the input its own CI builds against (unstable) — app policy, not a pin.

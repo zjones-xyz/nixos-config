@@ -2013,3 +2013,53 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   upstream's last release was May 2025, so the app lane buys nothing
   (`docs/NIXPKGS-APPS.md`). Move it there only if a newer release lands on
   unstable first.
+
+## Eval sandbox (#305, 2026-12-24)
+
+`modules/nixos/eval-sandbox`, driven by `evalbox`. It runs other people's
+repos, and models that may be less trusted, under opencode. opencode's own
+`SECURITY.md` says it is not a sandbox, and pegasus holds SSH keys, 1Password
+and tailnet access.
+
+**What it defends.** The host, LAN, tailnet, other tasks and the client's API
+key, against code running as root in a VM.
+**What it doesn't.** An allowed domain can still receive uploads, so the
+allowlist narrows leaks without ruling them out. The VM can spend money
+through the key proxy, so use spend-capped keys. A hypervisor escape is out
+of scope.
+
+- **One VM per task.** *alt:* a container. Docker here is rootful with no user
+  namespace remapping, and tasks need Docker themselves. A VM also makes
+  "reset" a matter of replacing one disk file.
+- **microvm.nix's guest module, our own service.** Its host module restarts
+  VMs whenever the guest closure changes, which is most `nixpkgs-apps` bumps,
+  and restarts a guest that powered itself off. Each task pins its VM build
+  with a GC root, so results stay comparable until `evalbox upgrade`. The cost
+  is about 4 GB of store per build still in use.
+- **No route and no DNS in the VM.** It reaches two host ports: Squid (domain
+  allowlist per task) and Caddy (adds the API key, model-call paths only).
+  *alt:* NAT with a firewall. Domain rules need name resolution, and DNS is
+  itself a way out.
+- **A separate nftables table beside the iptables firewall.** The host opens
+  SSH, mosh and slicer ports on every interface, and Docker enables
+  forwarding, so "not in `trustedInterfaces`" isn't enough. Don't turn on
+  `networking.nftables` for this: it would break Docker's rules.
+- **`load` sends only the chosen commit and its ancestors.** A plain clone
+  carries every branch, and in an eval a later commit may hold the answer.
+  `--all-refs` opts out.
+- **`reset` rebuilds the disk from host-side copies.** The host never mounts a
+  disk that a VM has written to, so there are no snapshots to roll back.
+- **herdr attaches over plain SSH** (`herdr --remote eval-<task>`). A hostile
+  VM can still set the clipboard and draw anything in that window.
+- **VS Code opens in a caged browser by default.** An ordinary browser would
+  give the VM's page the LAN and every localhost service, and Ollama accepts
+  any localhost page. Remote-SSH (`--desktop`) is opt-in because a hostile
+  server can run code in the local editor.
+- **State in its own btrfs subvolume**, logs included. btrbk skips nested
+  subvolumes and Borg only reads `/home/z`, so client data reaches neither.
+- **Expected eval warning:** "cloud-hypervisor supports systemd-notify via
+  vsock". Setting a CID would silence it by opening another host-guest channel.
+
+*Revisit if* 12 GB per VM is too little (`homelab.evalSandbox.memoryMiB`, then
+`evalbox upgrade`), or a project has to build with Nix inside the VM, which
+needs a writable store.
