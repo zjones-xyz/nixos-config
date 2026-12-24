@@ -2323,7 +2323,7 @@ Only steps 4–8 need the machine off; everything else runs live.
 5. [ ] Power off (memory-alpha first if it is moving). Put `s-0057` on a free
    LSI lead (ports 2–7). **Leave `s-768C` connected.** Move the power cords to
    the battery outlets and connect the USB data cable.
-6. [ ] **BIOS: restore on AC power loss = Power On** (on Supermicro X9 boards,
+6. [x] **BIOS: restore on AC power loss = Power On** (on Supermicro X9 boards,
    usually Advanced → Boot Feature). `ups-killpower` turns the UPS output off at
    the end of an FSD shutdown; this setting is what brings the host back when
    mains returns. Root is LUKS, so it then waits for `unlock-tower`.
