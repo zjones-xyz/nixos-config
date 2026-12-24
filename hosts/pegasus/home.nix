@@ -512,6 +512,8 @@ in
       associations.added = {
         "application/pdf" = [ "com.google.Chrome.desktop" ];
         "application/x-extension-ics" = [ "thunderbird.desktop" ];
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" =
+          [ "writer.desktop" "org.kde.ark.desktop" ];
       };
     };
 

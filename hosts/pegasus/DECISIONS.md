@@ -1949,7 +1949,8 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   file to `~/.local/state/mimeapps-drift/` and sends a desktop notification.
   The notification is needed because `nrs` only prints the Home Manager
   unit's output when it fails. Wanted entries go into `xdg.mimeApps`; the
-  first drift copy added the Ferdium handler and two "open with" entries.
+  first drift copy added the Ferdium handler and two "open with" entries,
+  and the 2026-12-24 one added `.docx`.
   `force` is set on `home.file` with `mkForce`: `xdg.configFile` is
   assigned wholesale for OrcaSlicer, and xdg.nix passes its own
   `force = false` through.
