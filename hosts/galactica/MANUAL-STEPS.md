@@ -2355,7 +2355,7 @@ Only steps 4–8 need the machine off; everything else runs live.
     ```
 11. [x] **Switch** (`sudo nixos-rebuild switch --flake .#galactica`). Before
     the replace, so a reboot during it reopens both disks.
-12. [ ] **`sudo zpool replace tank special-768C /dev/mapper/special-0057`**, then
+12. [x] **`sudo zpool replace tank special-768C /dev/mapper/special-0057`**, then
     `zpool status tank` until the resilver finishes. `special-768C` detaches by
     itself at the end.
 13. [ ] **The UPS answers.** `upsc ups@localhost` reads `ups.status: OL` with a
