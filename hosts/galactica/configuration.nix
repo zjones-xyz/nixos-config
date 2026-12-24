@@ -500,13 +500,13 @@
   # construction rather than by luck.
   virtualisation.docker.daemon.settings.bip = "172.17.0.1/16";
 
-  # The fleet's 500M cap would waste the 48G logs partition. `mkAfter`, not
-  # `mkForce`: journald.conf is last-key-wins, so this extends the fleet
-  # default rather than replacing it — dropping this line falls back sanely.
-  services.journald.extraConfig = lib.mkAfter ''
-    SystemMaxUse=32G
-    MaxRetentionSec=180day
-  '';
+  # The fleet's 500M cap would waste the 48G logs partition. The fleet values
+  # are mkDefault (common.nix), so these plain sets override just these two
+  # keys — dropping them falls back sanely.
+  services.journald.settings.Journal = {
+    SystemMaxUse = "32G";
+    MaxRetentionSec = "180day";
+  };
 
   # ── LUKS SSH unlock (root only — DECISIONS.md §7) ──────────────────────────
   # Shared flow: modules/nixos/luks-remote-unlock.nix. The host piece is the

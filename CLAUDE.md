@@ -6,7 +6,7 @@ stay consistent. This file documents the repo's structure and patterns.
 ## Layout
 
 - **`flake.nix`** — one `nixosConfigurations.<host>` per machine (+
-  `darwinConfigurations.<host>` for Macs). nixpkgs pinned to `nixos-26.05`;
+  `darwinConfigurations.<host>` for Macs). nixpkgs pinned to `nixos-26.11`;
   home-manager and sops-nix follow it. Apps (desktop or terminal) that must
   move faster than the release come from `nixpkgs-apps` (nixos-unstable),
   handed to every host's Home Manager as `pkgsApps` (`appsForHm`) — apps

@@ -15,7 +15,7 @@ in
   # Pre-transcodes the next episode in the background once the current one
   # hits the credits, so "play next episode automatically" starts instantly
   # instead of buffering. Requires Jellyfin 10.11+ — this fleet's nixpkgs pin
-  # (nixos-26.05) builds Jellyfin 10.11.11.
+  # (nixos-26.11) builds Jellyfin 12.4.
   #
   # No nixpkgs infrastructure exists for declarative Jellyfin plugin
   # management, and this plugin ships no Nix packaging of its own — so it's
