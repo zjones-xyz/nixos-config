@@ -1574,7 +1574,10 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   (byte-identical to what 26.05 installed). CachyOS's rule set, the packaged
   alternative, was rejected: it types `nix` and `nix-daemon` as `BG_CPUIO`
   (nice 16, `ioclass` idle, `sched` idle), the idle-class build policy
-  rejected above.
+  rejected above. `system76-scheduler`, which 26.11's COSMIC module enables
+  by default, is off for the same reason (`desktop-cosmic.nix`): its stock
+  rules put compilers in an idle-class `batch` profile and renice the rest of
+  `system.slice`, and it would fight ananicy over the same processes.
   *Memory:* `max-jobs × cores` is the real cap — each C++ compiler process
   is ~1–2 GB. Was `auto × 0` = 16 jobs × 16 threads, up to 256 compilers.
   Now `max-jobs = 4`, `cores = 8`: at most 32 compiler processes (2× the
@@ -1984,20 +1987,15 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   *Revisit:* 2.5 has a per-printer "HTTPS CA File" that writes its own
   `printer.cer` with extra CAs. It might replace the bwrap wrapper (entry
   above), but it's untested here.
-- **Discord overrides from #290, 2026-12-04.** `home.nix` carries two
-  overrides on the lane's `discord`, and they last for different lengths of
-  time.
-  *`build_info.json` backport.* From 1.0.171 Discord loads its bundled
+- **Discord overrides from #290, 2026-12-04.** `home.nix` carried two
+  overrides on the lane's `discord`. Only the `libnvcuvid` shim remains.
+  *`build_info.json` backport — removed 2026-12-12 (#299),* once the lane
+  carried NixOS/nixpkgs#596428. What it did: from 1.0.171 Discord loads its bundled
   modules only when `resources/build_info.json` sets `disableUpdater` and
-  `localModulesRoot`, and the lane's package doesn't write them yet. Without
+  `localModulesRoot`, and the lane's package didn't write them yet. Without
   them Discord stops at launch with "Cannot find module
-  'discord_desktop_core'". The override adds them with `jq`. This is only the
-  `build_info.json` half of NixOS/nixpkgs#596428. Upstream also drops the
-  wrapper's module staging and updater patching, which are now dead code but
-  harmless, so they aren't copied. Removal is tracked in #291, because the
-  scheduled bump won't remove it.
-  *`libnvcuvid` shim.* This replaces the §21 `/dev/null` mask and stays
-  after #291. Discord 1.0.171 asks niri for DMA-BUF frames only when it finds
+  'discord_desktop_core'". The override added them with `jq`.
+  *`libnvcuvid` shim.* This replaces the §21 `/dev/null` mask and stays. Discord 1.0.171 asks niri for DMA-BUF frames only when it finds
   an H.264 encoder. The full mask also took NVENC, so every share failed at
   once. The shim refuses NVDEC decoder creation and passes everything else
   through to the real library. Inside Discord's sandbox, NVENC then works and
@@ -2022,6 +2020,20 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   upstream's last release was May 2025, so the app lane buys nothing
   (`docs/NIXPKGS-APPS.md`). Move it there only if a newer release lands on
   unstable first.
+
+- **Amethyst beside Limo, 2026-12-11 (#302)** — a second native mod
+  manager, alongside Limo rather than replacing it. *alt:* Deployd
+  (Rust/GTK4, Bethesda and REDEngine games), which was asked for first. Its
+  author withdrew it: the GitHub repo is gone and the Nexus page has been
+  hidden since 2026-10-24. Only a third-party copy of the 0.9.1 beta
+  survives, with no one to fix it.
+  *Why Amethyst:* packaged in nixpkgs, actively released (2.6.4), Qt with
+  Nexus downloads, LOOT and umu/Proton tool launching.
+  *`-unfree` variant:* identical but for RAR support in its bundled 7zz;
+  many Nexus mods ship as `.rar`. Unfree, so Hydra doesn't cache it and it
+  builds on the host.
+  *From `pkgs`, not `pkgsApps`:* 26.11 carries 2.6.4, the same as unstable,
+  so the app lane buys nothing (`docs/NIXPKGS-APPS.md`).
 
 ## Eval sandbox (#305, 2026-12-24)
 
@@ -2065,8 +2077,8 @@ of scope.
   any localhost page. The one outside host it can use is Microsoft's
   `vscode-cdn.net`, static files that preview panes load from. *alt:*
   code-server, which bundles those, but Hydra doesn't build it on 26.11, so
-  each bump would compile it here. Remote-SSH (`--desktop`) is opt-in because a hostile
-  server can run code in the local editor.
+  each bump would compile it here. Remote-SSH (`--desktop`) is opt-in because
+  a hostile server can run code in the local editor.
 - **State in its own btrfs subvolume**, logs included. btrbk skips nested
   subvolumes and Borg only reads `/home/z`, so client data reaches neither.
 - **Expected eval warning:** "cloud-hypervisor supports systemd-notify via
@@ -2075,16 +2087,3 @@ of scope.
 *Revisit if* 12 GB per VM is too little (`homelab.evalSandbox.memoryMiB`, then
 `evalbox upgrade`), or a project has to build with Nix inside the VM, which
 needs a writable store.
-- **Amethyst beside Limo, 2026-12-11 (#302)** — a second native mod
-  manager, alongside Limo rather than replacing it. *alt:* Deployd
-  (Rust/GTK4, Bethesda and REDEngine games), which was asked for first. Its
-  author withdrew it: the GitHub repo is gone and the Nexus page has been
-  hidden since 2026-10-24. Only a third-party copy of the 0.9.1 beta
-  survives, with no one to fix it.
-  *Why Amethyst:* packaged in nixpkgs, actively released (2.6.4), Qt with
-  Nexus downloads, LOOT and umu/Proton tool launching.
-  *`-unfree` variant:* identical but for RAR support in its bundled 7zz;
-  many Nexus mods ship as `.rar`. Unfree, so Hydra doesn't cache it and it
-  builds on the host.
-  *From `pkgs`, not `pkgsApps`:* 26.11 carries 2.6.4, the same as unstable,
-  so the app lane buys nothing (`docs/NIXPKGS-APPS.md`).
