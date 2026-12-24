@@ -2353,7 +2353,7 @@ Only steps 4–8 need the machine off; everything else runs live.
     sudo cryptsetup luksDump "$d-part1"   # slots 0 and 1; compare with special-8162's
     sudo cryptsetup open --allow-discards --key-file /run/secrets/luks/arrayKeyFile "$d-part1" special-0057
     ```
-11. [ ] **Switch** (`sudo nixos-rebuild switch --flake .#galactica`). Before
+11. [x] **Switch** (`sudo nixos-rebuild switch --flake .#galactica`). Before
     the replace, so a reboot during it reopens both disks.
 12. [ ] **`sudo zpool replace tank special-768C /dev/mapper/special-0057`**, then
     `zpool status tank` until the resilver finishes. `special-768C` detaches by
