@@ -326,6 +326,29 @@
         "url": "https://github.com/MoonshotAI/kimi-cli.git"
       }
     },
+    "microvm": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "spectrum": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797609489,
+        "narHash": "sha256-H2MTAnCg0ecyRrriZ/UvtreedaiS6qh+MiV72o62284=",
+        "ref": "refs/heads/main",
+        "rev": "030f2256cafaefee7b3545829b563a4ac86244dc",
+        "revCount": 1261,
+        "type": "git",
+        "url": "https://github.com/microvm-nix/microvm.nix.git"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://github.com/microvm-nix/microvm.nix.git"
+      }
+    },
     "mkdocs-catppuccin": {
       "flake": false,
       "locked": {
@@ -686,6 +709,7 @@
         "home-manager": "home-manager",
         "hushmic-nix": "hushmic-nix",
         "kimi-cli": "kimi-cli",
+        "microvm": "microvm",
         "niri-flake": "niri-flake",
         "nix-darwin": "nix-darwin",
         "nixflix": "nixflix",

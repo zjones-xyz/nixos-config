@@ -30,6 +30,8 @@
     ../../modules/nixos/printing.nix
     ../../modules/nixos/luks-remote-unlock.nix
     ../../modules/nixos/prebuild.nix
+    # Disposable VMs for contract eval work (`evalbox`); DECISIONS.md.
+    ../../modules/nixos/eval-sandbox
     # olla-router.nix is deliberately parked: its build runs olla's own Go
     # test suite, which has a wall-clock assertion that fails under the Nix
     # sandbox. ollama.nix works standalone. Re-enable steps: MANUAL-STEPS §5.
