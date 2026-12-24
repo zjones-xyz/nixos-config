@@ -2401,3 +2401,33 @@ Only steps 4–8 need the machine off; everything else runs live.
     `-P` keeps blocks' logical birth times (`physical_rewrite` is enabled on
     `tank`), so they don't show up as changed in snapshots or incremental sends.
     Skip the cold `backups/*` unless browsing them turns out to be slow.
+
+## #280 NixOS 26.11 — owner steps around the switch
+
+galactica switches last. It is the only live resolver (hopper and hamilton
+aren't in service), so AdGuard 0.107 → 1.0 gets its first run here.
+
+**Before switching**
+
+1. [ ] **nixflix on 26.11.** The pin (`9c6c80d`) was proven against 26.05 only,
+   and 26.11 brings Sonarr 5, Radarr 7 and Prowlarr 3. Follow `DECISIONS.md`
+   §10's bump procedure: point `nixflix-exp` at 26.11, let its CI go green, move
+   this repo's rev. Update the "26.05" in §10 and in `flake.nix` with it.
+2. [ ] **Snapshot the *arr state.** The databases migrate on first start, one
+   way. `zfs list /tank/appdata/nixflix` names the dataset; then
+   `sudo zfs snapshot -r <dataset>@pre-26.11`.
+3. [ ] **Have a second resolver ready** on the client you are switching from,
+   in case AdGuard 1.0 doesn't come up.
+
+**After switching**
+
+4. [ ] Reboot with `unlock-tower` and the BMC console ready. systemd goes
+   260 → 262 and the kernel changes; root waits at LUKS.
+5. [ ] **AdGuard 1.0:** the web UI loads, `dig @192.168.8.190 example.com`
+   answers, and `systemctl status adguardhome-sync` shows the router replica
+   still syncing.
+6. [ ] **nixflix:** Sonarr, Radarr and Prowlarr start, and the reconcilers
+   leave indexers, apps and quality profiles as declared.
+7. [ ] **Bazarr:** both instances still download and write subtitles. 26.11
+   runs them under tighter sandboxing.
+8. [ ] **UPS (#294):** `upsc -l` still lists the UPS.
