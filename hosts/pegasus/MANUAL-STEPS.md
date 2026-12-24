@@ -1349,3 +1349,12 @@ switch reports an error.
        should show "on battery", then "on line power", and pegasus stays up.
 7. [ ] Test the shutdown itself, with everything saved: `sudo upsmon -c fsd`
        powers pegasus off as a real low battery would. Start it again by hand.
+## #280 NixOS 26.11 — after the next switch
+
+pegasus has run 26.11 since 2026-12-12. Its driver checks are §21 steps 5–6.
+
+1. [ ] `systemctl status system76-scheduler` says the unit is gone. The first
+   26.11 switch started it through the COSMIC module. Log out and back in, or
+   reboot, so desktop processes lose the priorities it set.
+2. [ ] §30's build check still passes: during a build,
+   `pid=$(pgrep -n cc1plus) && chrt -p "$pid"` reports `SCHED_BATCH`.
