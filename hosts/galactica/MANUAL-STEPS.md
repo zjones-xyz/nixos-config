@@ -2330,12 +2330,12 @@ Only steps 4–8 need the machine off; everything else runs live.
 7. [x] Boot and unlock. **Read the P210's serial.** It reports `P210…0057`,
    not the label's `*3296`, so the ID is `s-0057` (`docs/DISK-DRAWER.md`) and
    both PRs were renamed to match.
-8. [ ] **`nut-scanner -U`** must show `driver = "usbhid-ups"` (vendor `051D`).
+8. [x] **`nut-scanner -U`** must show `driver = "usbhid-ups"` (vendor `051D`).
    Anything else: change `driver` in `configuration.nix`.
 
 **Live — no further downtime**
 
-9. [ ] **Partition, a byte-for-byte copy of `s-8162`'s layout** (420 GiB from
+9. [x] **Partition, a byte-for-byte copy of `s-8162`'s layout** (420 GiB from
    sector 2048, LUKS type, the rest left free as overprovisioning). This
    overwrites the P210's partition table, so check `$d` first:
    ```sh
