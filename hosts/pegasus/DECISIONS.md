@@ -2056,6 +2056,7 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   and nothing else uses the password.
   *Revisit if* another machine goes on this UPS: that needs `netserver` mode
   and a shared sops password.
+
 ## Eval sandbox (#305, 2026-12-24)
 
 `modules/nixos/eval-sandbox`, driven by `evalbox`. It runs other people's
