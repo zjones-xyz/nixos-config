@@ -431,7 +431,7 @@
       "array-T97E"
       "array-YWAH"
       "special-3255"
-      "special-3296"
+      "special-0057"
       "special-768C"
       "special-8162"
     ];
@@ -478,7 +478,7 @@
         config.sops.secrets."luks/arrayKeyFile".path
       } luks,discard,nofail
       # s-768C's replacement (MANUAL-STEPS.md §#294). UUID set at luksFormat --uuid.
-      special-3296 UUID=ca56976c-5883-453a-93f9-d6566551be5f ${
+      special-0057 UUID=ca56976c-5883-453a-93f9-d6566551be5f ${
         config.sops.secrets."luks/arrayKeyFile".path
       } luks,discard,nofail
       special-768C UUID=f0a8f677-290b-4607-9422-d3cbd43b7666 ${

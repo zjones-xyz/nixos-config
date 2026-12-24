@@ -2291,9 +2291,9 @@ creates `/tank/arm` as a plain directory on tank's root dataset.
 10. [ ] **Dashboard.** Confirm the `ARM` entry in Media Management renders
     (`sh-automatic-ripping-machine.png`) and its status dot is green.
 
-## #294 Replace `s-768C` with `s-3296`; galactica serves the UPS — one maintenance window
+## #294 Replace `s-768C` with `s-0057`; galactica serves the UPS — one maintenance window
 
-Two changes that share one power-off. `s-3296` (Patriot P210 512 GB) takes
+Two changes that share one power-off. `s-0057` (Patriot P210 512 GB) takes
 `s-768C`'s place in `tank`'s special vdev, by the §21 procedure: open the new
 disk beside the old one, `zpool replace`, then retire the old one. Only ~9 GiB
 lives on the special vdev, so the resilver takes minutes. The rack UPS, an APC
@@ -2319,17 +2319,16 @@ Only steps 4–8 need the machine off; everything else runs live.
 
 **Downtime**
 
-5. [ ] Power off (memory-alpha first if it is moving). Put `s-3296` on a free
+5. [ ] Power off (memory-alpha first if it is moving). Put `s-0057` on a free
    LSI lead (ports 2–7). **Leave `s-768C` connected.** Move the power cords to
    the battery outlets and connect the USB data cable.
 6. [ ] **BIOS: restore on AC power loss = Power On** (on Supermicro X9 boards,
    usually Advanced → Boot Feature). `ups-killpower` turns the UPS output off at
    the end of an FSD shutdown; this setting is what brings the host back when
    mains returns. Root is LUKS, so it then waits for `unlock-tower`.
-7. [ ] Boot and unlock. **Read the P210's serial:**
-   `sudo smartctl -i /dev/disk/by-id/ata-Patriot_P210_*`. If its last four are
-   not `3296`, stop here: rename `special-3296` in #294 and #295
-   before going on, and the ID follows (`docs/DISK-DRAWER.md`).
+7. [x] Boot and unlock. **Read the P210's serial.** It reports `P210…0057`,
+   not the label's `*3296`, so the ID is `s-0057` (`docs/DISK-DRAWER.md`) and
+   both PRs were renamed to match.
 8. [ ] **`nut-scanner -U`** must show `driver = "usbhid-ups"` (vendor `051D`).
    Anything else: change `driver` in `configuration.nix`.
 
@@ -2339,8 +2338,8 @@ Only steps 4–8 need the machine off; everything else runs live.
    sector 2048, LUKS type, the rest left free as overprovisioning). This
    overwrites the P210's partition table, so check `$d` first:
    ```sh
-   d=/dev/disk/by-id/ata-Patriot_P210_512GB_<serial>
-   printf 'label: gpt\nstart=2048, size=880803840, type=CA7D7CCB-63ED-4C53-861C-1742536059CC, name=galactica-special-3296\n' \
+   d=$(ls /dev/disk/by-id/ata-Patriot_P210_512GB_*0057)
+   printf 'label: gpt\nstart=2048, size=880803840, type=CA7D7CCB-63ED-4C53-861C-1742536059CC, name=galactica-special-0057\n' \
      | sudo sfdisk "$d"
    ```
 10. [ ] **LUKS it like the other members**, with the UUID this PR's crypttab
@@ -2351,11 +2350,11 @@ Only steps 4–8 need the machine off; everything else runs live.
       --key-file /run/secrets/luks/arrayKeyFile "$d-part1"
     sudo cryptsetup luksAddKey --key-file /run/secrets/luks/arrayKeyFile "$d-part1"  # slot 1: fleet recovery passphrase
     sudo cryptsetup luksDump "$d-part1"   # slots 0 and 1; compare with special-8162's
-    sudo cryptsetup open --allow-discards --key-file /run/secrets/luks/arrayKeyFile "$d-part1" special-3296
+    sudo cryptsetup open --allow-discards --key-file /run/secrets/luks/arrayKeyFile "$d-part1" special-0057
     ```
 11. [ ] **Switch** (`sudo nixos-rebuild switch --flake .#galactica`). Before
     the replace, so a reboot during it reopens both disks.
-12. [ ] **`sudo zpool replace tank special-768C /dev/mapper/special-3296`**, then
+12. [ ] **`sudo zpool replace tank special-768C /dev/mapper/special-0057`**, then
     `zpool status tank` until the resilver finishes. `special-768C` detaches by
     itself at the end.
 13. [ ] **The UPS answers.** `upsc ups@localhost` reads `ups.status: OL` with a
@@ -2371,11 +2370,11 @@ Only steps 4–8 need the machine off; everything else runs live.
     smartd override). Switch, then cold-boot once, pulling `s-768C` off its LSI
     lead while powered off. Before that, `sudo cryptsetup close special-768C` and
     `sudo cryptsetup luksErase` its partition. `tank` must import ONLINE with
-    `special-3296`.
+    `special-0057`.
 15. [ ] **Docs** (straight to `main`): `HARDWARE-MAP.md` rows and port for
-    `s-3296` in and `s-768C` out, its §5 caddy label list; `DISK-DRAWER.md`
+    `s-0057` in and `s-768C` out, its §5 caddy label list; `DISK-DRAWER.md`
     rows swapped, keeping `s-768C`'s attr-5 note; `fleet-inventory` locations.
-    Print the `s-3296` caddy label.
+    Print the `s-0057` caddy label.
 
 **Optional, after the window — small files onto the special vdev** (`DECISIONS.md` §#294)
 
