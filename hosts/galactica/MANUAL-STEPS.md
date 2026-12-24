@@ -2358,7 +2358,7 @@ Only steps 4–8 need the machine off; everything else runs live.
 12. [x] **`sudo zpool replace tank special-768C /dev/mapper/special-0057`**, then
     `zpool status tank` until the resilver finishes. `special-768C` detaches by
     itself at the end.
-13. [ ] **The UPS answers.** `upsc ups@localhost` reads `ups.status: OL` with a
+13. [x] **The UPS answers.** `upsc ups@localhost` reads `ups.status: OL` with a
     sane `battery.charge` and `battery.runtime`. On memory-alpha,
     `upsc ups@tower.internal` reads the same and `journalctl -u upsmon -b` shows
     it logged in. Optional: pull the UPS's mains plug for a minute and watch
