@@ -2372,6 +2372,12 @@ Only steps 4–8 need the machine off; everything else runs live.
     lead while powered off. Before that, `sudo cryptsetup close special-768C` and
     `sudo cryptsetup luksErase` its partition. `tank` must import ONLINE with
     `special-0057`.
+
+    Switched, closed and erased on 2026-12-24; the switch did not close the
+    mapping itself. Until the disk comes out, the SSH login message shows
+    smartd's attr-5 warning for it, since the override is gone; that clears
+    itself 3 days after the pull.
+    1. [ ] Cold boot with `s-768C` pulled; `tank` imports ONLINE.
 15. [ ] **Docs** (straight to `main`): `HARDWARE-MAP.md` rows and port for
     `s-0057` in and `s-768C` out, its §5 caddy label list; `DISK-DRAWER.md`
     rows swapped, keeping `s-768C`'s attr-5 note; `fleet-inventory` locations.
