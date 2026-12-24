@@ -2343,7 +2343,7 @@ Only steps 4–8 need the machine off; everything else runs live.
    printf 'label: gpt\nstart=2048, size=880803840, type=CA7D7CCB-63ED-4C53-861C-1742536059CC, name=galactica-special-0057\n' \
      | sudo sfdisk "$d"
    ```
-10. [ ] **LUKS it like the other members**, with the UUID this PR's crypttab
+10. [x] **LUKS it like the other members**, with the UUID this PR's crypttab
     line expects. Parameters are `s-8162`'s, read 2026-12-05:
     ```sh
     sudo cryptsetup luksFormat --type luks2 --cipher aes-xts-plain64 --key-size 512 \
