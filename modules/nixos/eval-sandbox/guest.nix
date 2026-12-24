@@ -158,12 +158,12 @@ in
     serviceConfig = {
       User = "dev";
       WorkingDirectory = "/task/home/work";
-      EnvironmentFile = "/task/state/code.env";
+      # Not code-server: Hydra doesn't build it on 26.11, so it would compile here.
       ExecStart = lib.concatStringsSep " " [
-        "${pkgs.code-server}/bin/code-server"
-        "--bind-addr 127.0.0.1:8443 --auth password"
-        "--disable-telemetry --disable-update-check"
-        "/task/home/work"
+        "${pkgs.openvscode-server}/bin/openvscode-server"
+        "--host 127.0.0.1 --port 8443"
+        "--connection-token-file /task/state/code-token"
+        "--telemetry-level off --accept-server-license-terms"
       ];
     };
   };
@@ -238,6 +238,6 @@ in
   environment.enableAllTerminfo = true;
   documentation.enable = false;
   nix.enable = false;
-  services.journald.storage = "volatile";
+  services.journald.settings.Journal.Storage = "volatile";
   system.stateVersion = "26.05";
 }

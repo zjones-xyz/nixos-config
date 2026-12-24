@@ -1367,7 +1367,8 @@ phone. The guest, `evalbox`, proxies and filter were tested under emulation.
 12. [ ] `evalbox code probe` on pegasus and on serenity. On serenity this uses
     Opera, where the browser flags are untested. In the page's developer
     console, `fetch('http://127.0.0.1:11434', {mode: 'no-cors'})` must fail.
-    If it succeeds, don't use that browser for this.
+    If it succeeds, don't use that browser for this. Then open a Markdown
+    file and its preview (Ctrl+Shift+V), which loads from `vscode-cdn.net`.
 13. [ ] `evalbox code probe --desktop`: opens `~/work`, and shows no GitHub
     account.
 

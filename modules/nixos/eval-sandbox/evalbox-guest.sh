@@ -119,15 +119,15 @@ case "$cmd" in
     ;;
 
   code)
-    if [ ! -s "$state/code.env" ]; then
-      (umask 077 && echo "PASSWORD=$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')" >"$state/code.env")
+    if [ ! -s "$state/code-token" ]; then
+      (umask 077 && head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' >"$state/code-token")
     fi
     sudo systemctl start evalbox-code
     for _ in {1..60}; do
       ! (exec 3<>/dev/tcp/127.0.0.1/8443) 2>/dev/null || break
       sleep 0.5
     done
-    sed -n 's/^PASSWORD=//p' "$state/code.env"
+    cat "$state/code-token"
     ;;
 
   *) die "unknown command '$cmd'" ;;

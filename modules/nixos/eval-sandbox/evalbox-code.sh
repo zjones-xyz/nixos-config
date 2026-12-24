@@ -50,7 +50,8 @@ browser=$(first_of google-chrome-stable chromium vivaldi \
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
   /Applications/Opera.app/Contents/MacOS/Opera) || die "no Chromium-based browser found"
 
-password=$(ssh "$host" evalbox-guest code)
+token=$(ssh "$host" evalbox-guest code)
+[[ "$token" =~ ^[A-Za-z0-9]+$ ]] || die "VS Code did not start in the VM"
 
 tmp=$(mktemp -d)
 tunnel=
@@ -79,14 +80,14 @@ for _ in 1 2 3 4 5; do
 done
 [ -n "$port" ] || die "could not open a tunnel to $host"
 
-echo "evalbox: password for this page: $password" >&2
 echo "evalbox: close the browser window to end." >&2
 
 # The page's scripts come from the VM, and an ordinary browser would give them
 # the internet, the LAN and every localhost service here (Ollama trusts any
 # localhost page). So: a throwaway profile whose proxy is a dead port, with
-# this one tunnel as the only exception. <-loopback> removes Chromium's
-# built-in localhost exception. WebRTC ignores proxies, hence the preference;
+# this one tunnel as the exception. VS Code loads its preview panes from
+# Microsoft's static file host, so that is allowed too. <-loopback> removes
+# Chromium's built-in localhost exception. WebRTC ignores proxies, hence the preference;
 # the similar --force-webrtc-… switch looks right but has no effect.
 mkdir -p "$tmp/profile/Default"
 echo '{"webrtc":{"ip_handling_policy":"disable_non_proxied_udp"}}' >"$tmp/profile/Default/Preferences"
@@ -95,9 +96,9 @@ echo '{"webrtc":{"ip_handling_policy":"disable_non_proxied_udp"}}' >"$tmp/profil
   --no-first-run --no-default-browser-check --disable-extensions --disable-sync \
   --disable-background-networking --disable-quic \
   --proxy-server=http://127.0.0.1:9 \
-  --proxy-bypass-list="<-loopback>;127.0.0.1:$port" \
+  --proxy-bypass-list="<-loopback>;127.0.0.1:$port;https://*.vscode-cdn.net" \
   --webrtc-ip-handling-policy=disable_non_proxied_udp \
-  --app="http://127.0.0.1:$port/" >"$tmp/browser.log" 2>&1 || {
+  --app="http://127.0.0.1:$port/?tkn=$token&folder=/task/home/work" >"$tmp/browser.log" 2>&1 || {
   tail -n 5 "$tmp/browser.log" >&2
   die "the browser stopped with an error"
 }

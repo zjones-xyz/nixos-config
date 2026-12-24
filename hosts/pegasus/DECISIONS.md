@@ -2062,7 +2062,10 @@ of scope.
   VM can still set the clipboard and draw anything in that window.
 - **VS Code opens in a caged browser by default.** An ordinary browser would
   give the VM's page the LAN and every localhost service, and Ollama accepts
-  any localhost page. Remote-SSH (`--desktop`) is opt-in because a hostile
+  any localhost page. The one outside host it can use is Microsoft's
+  `vscode-cdn.net`, static files that preview panes load from. *alt:*
+  code-server, which bundles those, but Hydra doesn't build it on 26.11, so
+  each bump would compile it here. Remote-SSH (`--desktop`) is opt-in because a hostile
   server can run code in the local editor.
 - **State in its own btrfs subvolume**, logs included. btrbk skips nested
   subvolumes and Borg only reads `/home/z`, so client data reaches neither.

@@ -525,6 +525,10 @@ case "$cmd" in
     known=$(jq -r --arg d "$dest" '.repos[] | select(.dest == $d) | [.url, .sha] | @tsv' "$dir/manifest.json")
     if [ -n "$known" ]; then
       [ "${known%%$'\t'*}" = "$url" ] || die "$dest was loaded from a different repo; use --into"
+      if [ "${known##*$'\t'}" = "$sha" ]; then
+        echo "$dest already has that commit: $sha"
+        exit 0
+      fi
       guest_ssh "$slot" evalbox-guest update "$dest" <"$3" || die "the VM could not take the new commits"
       manifest_edit "$task" --arg d "$dest" --arg s "$sha" '(.repos[] | select(.dest == $d)).latest = $s'
       echo "Updated $dest. Your files and branches were left alone."
