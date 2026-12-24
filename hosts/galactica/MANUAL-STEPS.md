@@ -2307,12 +2307,12 @@ Only steps 4–8 need the machine off; everything else runs live.
    in `secrets/memory-alpha.yaml`. Pegasus's admin key opens both files, so it
    was copied there with `sops -d --extract … | jq -R . | sops set
    --value-stdin …`. Without this key the system will not build.
-2. [ ] **Pre-build on galactica** so a mistake shows up before the downtime:
+2. [x] **Pre-build on galactica** so a mistake shows up before the downtime:
    `git fetch && git switch galactica-special-swap-ups && sudo nixos-rebuild
    build --flake .#galactica`. Don't switch yet: the crypttab line's disk doesn't
    exist. ⚠ `sudo` even for a build: the private nixflix input's token file is
    root-only, so without it the fetch fails with a 404.
-3. [ ] **Data cable.** The BR1500G's data port is RJ45-shaped but needs APC's
+3. [x] **Data cable.** The BR1500G's data port is RJ45-shaped but needs APC's
    USB cable (`940-0127`); an Ethernet cable will not work.
 4. [ ] **Decide what goes on the battery outlets.** galactica, plus memory-alpha
    and the switch between them if memory-alpha is to shut down cleanly too:
