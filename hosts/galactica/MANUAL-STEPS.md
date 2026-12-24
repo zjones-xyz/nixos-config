@@ -665,7 +665,7 @@ disk for anything seeding, and slow). Do not "tidy up" by creating
    sudo ip netns exec wg iptables -L natpmp -v -n            # ← accepted: the same NNNNN, tcp AND udp
    ```
    The `natpmp` chain is the sidecar's, rebuilt on every port change;
-   `vpnNamespaces.wg.openVPNPorts` is empty on purpose and must stay that
+   `nixflix.vpn.allowedTCPPorts` is empty on purpose and must stay that
    way — it takes a static port, and Proton has none. qBittorrent's own view
    is Settings → Connection, and it must show the same number.
 
@@ -1005,18 +1005,13 @@ to work.
 
 ### FlareSolverr
 
-Enabled, with two local corrections to upstream's wiring that
-`hosts/galactica/nixflix.nix` explains at length. In short: upstream gives the
-readiness probe 30 seconds, but FlareSolverr's startup includes a cold
-Chromium launch measured at 43s on a *modern* cloud runner — and a failed
-`ExecStartPost` kills the unit, so on this 2012 Xeon the stock timeout risks a
-permanent restart-loop rather than a stumble. The probe is raised to 180s.
-Separately, upstream makes `prowlarr-indexer-proxies` *require*
-`flaresolverr.service`, so one failed start cancels the proxy-configuration
-job outright and nothing ever re-queues it — Prowlarr comes up with no proxy
-and stays that way silently. That is relaxed to `wants`, which is safe because
-the script only ever calls Prowlarr's own API and saves with `forceSave=true`
-(no validation call to the proxy).
+Its startup includes a cold Chromium launch, measured at 43s on a *modern*
+cloud runner, and a failed readiness probe kills the unit. Upstream now allows
+120s inside a 180s start timeout, so the local overrides are gone (#280). If
+this 2012 Xeon overruns that, raise `ExecStartPost` and `TimeoutStartSec`
+together in `nixflix.nix`, both with `lib.mkForce`. `prowlarr-indexer-proxies`
+requires FlareSolverr, so after a failed first start run
+`sudo systemctl start prowlarr-ready.target` once it is up.
 
 Worth confirming on first boot: `journalctl -u flaresolverr` should show it
 becoming ready once, not looping, and Prowlarr's Settings → Indexer Proxies
@@ -2405,29 +2400,55 @@ Only steps 4–8 need the machine off; everything else runs live.
 ## #280 NixOS 26.11 — owner steps around the switch
 
 galactica switches last. It is the only live resolver (hopper and hamilton
-aren't in service), so AdGuard 0.107 → 1.0 gets its first run here.
+aren't in service), so AdGuard 0.107 → 1.0 gets its first run here. nixflix
+goes from 3.2 to 7.1 with it (zjones-xyz/nixflix-exp#6, whose description has
+the full list of changes).
 
 **Before switching**
 
-1. [ ] **nixflix on 26.11.** The pin (`9c6c80d`) was proven against 26.05 only,
-   and 26.11 brings Sonarr 5, Radarr 7 and Prowlarr 3. Follow `DECISIONS.md`
-   §10's bump procedure: point `nixflix-exp` at 26.11, let its CI go green, move
-   this repo's rev. Update the "26.05" in §10 and in `flake.nix` with it.
-2. [ ] **Snapshot the *arr state.** The databases migrate on first start, one
+1. [ ] **Merge nixflix-exp#6** as a merge commit, with `[skip ci]` in its
+   message. The pin is that PR's head, so nothing here moves.
+2. [ ] **Lidarr's naming.** Settings → Media Management: compare the track
+   formats and "Rename Tracks" with nixflix's defaults, which now replace them
+   on every run. To keep yours, set `nixflix.lidarr.config.naming` first.
+   Defaults, single and multi-disc:
+   ```
+   {Album Title} ({Release Year})/{Artist Name} - {Album Title} - {track:00} - {Track Title}
+   {Album Title} ({Release Year})/{Medium Format} {medium:00}/{Artist Name} - {Album Title} - {track:00} - {Track Title}
+   ```
+3. [ ] **What the new units delete unless it is declared.** Check that none of
+   these holds anything you want:
+   - Prowlarr → Settings → Notifications.
+   - Navidrome's libraries, apart from the first. Files are never touched.
+   - Prowlarr → Settings → Download Clients → Mapped Categories, which are
+     reset to nixflix's own list.
+4. [ ] **FlareSolverr's start time.** `journalctl -u flaresolverr` around the
+   last boot: well under 120s from Starting to Started. If not, see §12
+   "FlareSolverr".
+5. [ ] **Snapshot the *arr state.** The databases migrate on first start, one
    way. `zfs list /tank/appdata/nixflix` names the dataset; then
    `sudo zfs snapshot -r <dataset>@pre-26.11`.
-3. [ ] **Have a second resolver ready** on the client you are switching from,
+6. [ ] **Have a second resolver ready** on the client you are switching from,
    in case AdGuard 1.0 doesn't come up.
 
 **After switching**
 
-4. [ ] Reboot with `unlock-tower` and the BMC console ready. systemd goes
+7. [ ] Reboot with `unlock-tower` and the BMC console ready. systemd goes
    260 → 262 and the kernel changes; root waits at LUKS.
-5. [ ] **AdGuard 1.0:** the web UI loads, `dig @192.168.8.190 example.com`
+8. [ ] **AdGuard 1.0:** the web UI loads, `dig @192.168.8.190 example.com`
    answers, and `systemctl status adguardhome-sync` shows the router replica
    still syncing.
-6. [ ] **nixflix:** Sonarr, Radarr and Prowlarr start, and the reconcilers
-   leave indexers, apps and quality profiles as declared.
-7. [ ] **Bazarr:** both instances still download and write subtitles. 26.11
-   runs them under tighter sandboxing.
-8. [ ] **UPS (#294):** `upsc -l` still lists the UPS.
+9. [ ] **nixflix:** `systemctl --failed` is empty and
+   `systemctl list-units '*-ready.target'` shows every app active. Prowlarr
+   still lists its indexers and five apps, Chaptarr included.
+10. [ ] **Lidarr → Settings → Metadata:** "Tag Audio Files" is Never and
+    "Scrub Existing Tags" is off.
+11. [ ] **Containers:** Test in Chaptarr's and Shelfmark's settings reaches
+    Prowlarr and SABnzbd. The other *arrs now answer only through Traefik, so
+    `192.168.8.190:<port>` no longer opens them.
+12. [ ] **ntfy:** use Test on each *arr's ntfy entry under Settings → Connect.
+13. [ ] **VPN:** `systemctl status wg-tunnel protonvpn-healthcheck` is clean and
+    qBittorrent shows a listen port.
+14. [ ] **Bazarr:** both instances still download and write subtitles. 26.11
+    runs them under tighter sandboxing.
+15. [ ] **UPS (#294):** `upsc -l` still lists the UPS.

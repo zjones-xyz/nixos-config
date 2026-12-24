@@ -504,7 +504,7 @@ same lesson from the other end of the pipeline.
 
 **The flake input is `zjones-xyz/nixflix-exp`, pinned to an exact revision.
 The fork is upstream `kiriwalawren/nixflix` merged in and proven by its own CI
-against nixos-26.05, plus one fork-only directory, `galactica/`, holding host
+against nixos-26.11, plus one fork-only directory, `galactica/`, holding host
 data that must not be public. The canary and the deployed module are now the
 same commit.**
 
@@ -538,15 +538,19 @@ nothing in between.
 and the number-to-indexer mapping is only in the fork. The `/nix/store` copy
 of the generated script names the indexers, but that is local to galactica.
 
-*Still carried by hand:* the fork does not (yet) carry three fixes galactica
-needs, so `hosts/galactica/nixflix.nix` re-applies them with `lib.mkForce`.
-They are the FlareSolverr readiness probe with the `TimeoutStartSec` that
-makes it effective (the fork's 120s probe still dies under systemd's 90s
-default), the `requires`→`wants` relaxation on prowlarr-indexer-proxies, and
-a bounded Restart on navidrome-create-admin. These overrides are silent on
-drift. Moving each one into the fork's modules, where its CI rehearses it,
-deletes the override. The old `allowedHosts` patch is gone: the merge brought
-upstream `11774fc`, and with it the import-from-derivation it cost.
+*Nothing is carried by hand any more.* `nixflix.nix` used to override
+FlareSolverr's readiness probe, `prowlarr-indexer-proxies`' dependencies,
+navidrome-create-admin's restarts and SABnzbd's category directories.
+Upstream 7.1 covers all four, so #280 deleted them. The one module change the
+fork still holds is a longer *arr API wait (300 attempts, 360 s start
+timeout): upstream's 90 attempts run under systemd's 90 s default, which a
+first start that migrates every database can overrun. The exit below has to
+upstream it or carry it here.
+
+*What 7.1 changed for this host (#280).* Web UIs bind to loopback by default,
+so only Prowlarr and SABnzbd set `0.0.0.0`, for the containers that dial them.
+Lidarr's tag writing is off: imports are hardlinks to files that are still
+seeding, and nixflix's default rewrites them in place.
 
 *Watch the merge for new reconcilers.* Most nixflix units delete or reset
 whatever they don't declare, which is how the indexers were lost. The #197

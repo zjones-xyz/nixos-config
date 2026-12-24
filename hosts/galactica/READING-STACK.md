@@ -617,9 +617,9 @@ process can be a native unit:
 - A native `tinyproxy`/`privoxy` listening on `vpnNamespaces.wg.namespaceAddress`
   (`192.168.15.1`), with `vpnConfinement` on **its** unit — a real systemd
   service, where confinement works.
-- `vpnNamespaces.wg.portMappings` for the proxy port. ⚠ `openVPNPorts` is the
+- `vpnNamespaces.wg.portMappings` for the proxy port. ⚠ `allowedTCPPorts` is the
   wrong tool: it opens on `wg0`, not the veth.
-- The Docker bridge subnet added to `nixflix.vpn.accessibleFrom`, or the proxy's
+- The Docker bridge subnet added to `nixflix.vpn.allowedIngress`, or the proxy's
   replies route down the tunnel instead of back to the container. ⚠ That subnet
   must be **pinned** (the shared `proxy` network has no fixed subnet today) or the
   config drifts silently.
@@ -643,7 +643,7 @@ all hold, and none is `networking.firewall.allowedTCPPorts`:
    collides with the connected veth route and fails `wg.service` on switch — plus
    `networking.firewall.interfaces."wg-br".allowedTCPPorts`. Nothing in this repo
    touches `wg-br` today.
-3. LAN reachability comes from `portMappings` **and** `accessibleFrom` together;
+3. LAN reachability comes from `portMappings` **and** `allowedIngress` together;
    because the packet is DNAT'd it is forwarded, so the host firewall never sees
    it and the netns INPUT rule is the real gate.
 
@@ -727,9 +727,9 @@ through a **second FlareSolverr of its own**; **IRC is disabled.** The shape:
    qBittorrent, SABnzbd and Grimmory — the call to FlareSolverr passes no
    `proxies=`, so without the exclusion Shelfmark dials it *through* the tunnel.
 3. **A second FlareSolverr, confined, on its own port, for Shelfmark alone.**
-   ⚠ It needs the same raised readiness probe the shared one already carries
-   (`nixflix.nix`): upstream's 30 s probe dies inside a cold Chromium launch, an
-   `ExecStartPost` failure kills the unit, and `TimeoutStartSec` must move with it.
+   ⚠ It needs a generous readiness probe of its own: a cold Chromium launch is
+   slow here, an `ExecStartPost` failure kills the unit, and `TimeoutStartSec`
+   must exceed the probe.
 4. ⚠ **Prowlarr's FlareSolverr stays on loopback, untouched.** Two reasons, and
    both are the point of this arrangement rather than incidental:
    - `nixflix` **hardcodes** `http://127.0.0.1:8191` for Prowlarr's indexer proxy
