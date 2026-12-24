@@ -2303,11 +2303,10 @@ Only steps 4–8 need the machine off; everything else runs live.
 
 **Before the window**
 
-1. [ ] **`nut/upsmonPassword` into `secrets/galactica.yaml`**, the same value as
-   in `secrets/memory-alpha.yaml`. galactica.yaml opens only with galactica's or
-   serenity's key; on galactica, `SOPS_AGE_KEY=$(sudo ssh-to-age -private-key
-   -i /etc/ssh/ssh_host_ed25519_key) sops secrets/galactica.yaml`. Without this
-   key the system will not build.
+1. [x] **`nut/upsmonPassword` into `secrets/galactica.yaml`**, the same value as
+   in `secrets/memory-alpha.yaml`. Pegasus's admin key opens both files, so it
+   was copied there with `sops -d --extract … | jq -R . | sops set
+   --value-stdin …`. Without this key the system will not build.
 2. [ ] **Pre-build on galactica** so a mistake shows up before the downtime:
    `git fetch && git switch galactica-special-swap-ups && nixos-rebuild build
    --flake .#galactica`. Don't switch yet: the crypttab line's disk doesn't exist.
