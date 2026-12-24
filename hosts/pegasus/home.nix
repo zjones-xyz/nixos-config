@@ -67,7 +67,7 @@ in
   # allowUnfree is already set globally in modules/nixos/common.nix, which
   # pegasus imports — vscode/google-chrome/vivaldi/1Password/discord/spotify/
   # obsidian/operaBrowser are all unfree and need it; firefox/signal-desktop/
-  # openscad/streamdeck-ui/floorp-bin/zenBrowser are free/open. `pkgsApps.*`
+  # openscad/streamdeck-ui/zenBrowser are free/open. `pkgsApps.*`
   # (the nixpkgs-apps input, see flake.nix) is a separate instance with its
   # own allowUnfree — ticktick and bambu-studio there are unfree. Browsers
   # and web-facing Electron apps come from it too (DECISIONS.md: "Exposed
@@ -81,18 +81,9 @@ in
     pkgsApps.google-chrome
     firefox
     pkgsApps.vivaldi
-    # nixpkgs' upstream `floorp` was replaced with this prebuilt variant —
-    # building it from source became unfeasible starting with its 12.x line.
-    floorp-bin
     claude-code
-    antigravity
-    # Google's terminal coding agent, the CLI counterpart to claude-code
-    # above — nixpkgs' own npm-sourced build (gemini-cli-bin, the prebuilt
-    # binary variant, also exists but isn't used here for the same
-    # build-from-source-when-available reason claude-code isn't the -bin
-    # variant either).
-    gemini-cli
-    # More terminal coding agents. On the app lane: they ship weekly and the
+    antigravity-ide
+    # Terminal coding agents. On the app lane: they ship weekly and the
     # release's copies are months behind. Kimi and Hermes aren't in nixpkgs
     # and come from their upstream flakes (flake.nix; Hermes on its own pin).
     pkgsApps.codex
@@ -102,6 +93,8 @@ in
     pkgsApps.qwen-code
     kimiCli
     hermesAgent
+    # On PATH for the shell; Claude Desktop's FHS env carries its own below.
+    uv
     # ChatGPT desktop: nixpkgs' `chatgpt` package unpacks a .dmg and is
     # darwin-only (see hosts/serenity, via modules/darwin/homebrew.nix) —
     # OpenAI ships no official Linux client. The only Linux option is a
@@ -121,18 +114,6 @@ in
           ''--ro-bind "$(${pkgs.coreutils}/bin/readlink -f /run/opengl-driver/lib/libnvcuvid.so.1)" ${nvcuvidNoDecode}/lib/real/libnvcuvid-real.so''
           ''--ro-bind ${nvcuvidNoDecode}/lib/libnvcuvid.so.1 "$(${pkgs.coreutils}/bin/readlink -f /run/opengl-driver/lib/libnvcuvid.so.1)"''
         ];
-      });
-      # The build_info.json half of nixpkgs#596428: from 1.0.171 Discord only
-      # finds its bundled modules through it. Drop once the lane carries it (#291).
-      unwrappedDiscord = pkgsApps.discord.unwrappedDiscord.overrideAttrs (old: {
-        nativeBuildInputs = old.nativeBuildInputs ++ [ pkgsApps.jq ];
-        postInstall = (old.postInstall or "") + ''
-          for app in $out/opt/*/; do
-            jq --arg root "''${app}modules" '. + { disableUpdater: true, localModulesRoot: $root }' \
-              "$app/resources/build_info.json" > build_info.json
-            install -m444 build_info.json "$app/resources/build_info.json"
-          done
-        '';
       });
     })
     pkgsApps.ferdium
@@ -231,6 +212,9 @@ in
     # Starfield and Cyberpunk. Vortex is Windows-only and the Nexus Mods App
     # was discontinued — DECISIONS.md "Limo as the mod manager".
     limo
+    # Second native mod manager, alongside Limo — DECISIONS.md "Amethyst
+    # beside Limo". `-unfree` is the same app with RAR-capable 7zz.
+    amethyst-mod-manager-unfree
 
     # Parametric GUI CAD, pairs with openscad (script-only) in the 3D-printing
     # pipeline.
@@ -315,7 +299,13 @@ in
     # relicensed to proprietary freeware at v0.21.0 (disputed legitimacy,
     # hence nixpkgs' license = unfree), Vicinae is GPL-3.0 and runs actual
     # Raycast extensions natively.
-    albert
+    # Qt 6.12.1 dropped the QFileInfo include this file relied on; remove
+    # the override once nixpkgs' albert builds against it.
+    (albert.overrideAttrs (old: {
+      postPatch = (old.postPatch or "") + ''
+        sed -i '1i #include <QFileInfo>' src/icon/filetypeicon.cpp
+      '';
+    }))
     vicinae
   ] ++ [
     # Claude Desktop — not in nixpkgs (Anthropic's official Linux beta only
