@@ -61,16 +61,22 @@ sharing `zjones.dev`. W6 through W9 each say what they do to keep the TLS
 configuration byte-identical.
 
 **A deployed host is the only real test for anything with runtime behaviour.**
-W5, W9, W10, W13 and W14 change what runs. They carry deploy checklists and go
-one host at a time.
+W9, W10, W13, W14, W16a and W20 change what runs. They carry deploy
+checklists and go one host at a time.
 
-**majel is the canary.** The Home Assistant host (`hosts/majel/`, onboarding
-plan in #253) joins the fleet early and carries nothing stateful until Home
-Assistant itself arrives, which is the last piece of software to migrate.
-Until then it is the first host to take every shared module it uses and the
-first to run any deploy automation (W24), so a bad change lands on a box that
-can be reimaged without losing anything. galactica stays last in every
-rollout.
+**majel is the canary, under agent control.** majel (`hosts/majel/`,
+onboarding plan in #253) joins the fleet early and holds nothing stateful:
+porting Home Assistant to it is deferred (2026-12-25), so it is a canary and
+nothing else. It is the first host to take every shared module it uses and
+the first to run any deploy automation (W24, W25), and it is the one host an
+agent session may deploy to without the owner in the loop, so a bad change
+lands on a box that can be reimaged without losing anything. For now it runs
+without LUKS, so it reboots unattended and can take kernel and initrd
+changes first too. Two consequences the owner accepts: its sops age key sits
+on plain disk, so it gets only its own secrets and never a fleet-wide one;
+and the agent's path to it is comin tracking a branch (W24), since a cloud
+session has no route to the LAN, with deploy-rs (W25) for a session that
+runs on pegasus or serenity. galactica stays last in every rollout.
 
 **Review cost is a design input.** Every PR here goes through
 `merge-after-review`: a fresh adversarial reviewer plus CI, and a new
@@ -103,8 +109,8 @@ conflicts.
 | #248 | pegasus Beszel agent on nixpkgs' native `services.beszel.agent`, reporting to the fleet hub | clean, draft | Merge before W10: it is W10's pegasus half and settles decision 5. |
 | #36 | pegasus Beszel agent via nixpkgs' native `services.beszel.agent` | closed | Superseded by #248. |
 | #84 | Colmena hive | clean | Close. Decision 6 settles on deploy-rs (W25) instead. |
-| #141 | Home Assistant on memory-alpha as a compose-in-systemd container | unverified, large | Lands last: Home Assistant is the final piece of software to migrate, after W9 and after majel is up, so it is rebased onto the shared Traefik module and the W8 helper rather than landing on the compose stack (decision 4). |
-| #253 | majel: onboarding plan and decision log for the Home Assistant host | docs only | Merge early. majel is the canary host for this plan and for W24. |
+| #141 | Home Assistant on memory-alpha as a compose-in-systemd container | unverified, large | Lands last: Home Assistant is the final piece of software to migrate, after W9, so it is rebased onto the shared Traefik module and the W8 helper rather than landing on the compose stack (decision 4). Its target host is open again now that majel's Home Assistant role is deferred. |
+| #253 | majel: onboarding plan and decision log, written for the Home Assistant host | docs only | Merge early, with a DECISIONS entry recording that Home Assistant is deferred and majel is the canary (2026-12-25). majel is the canary for this plan, for W24 and for W25. |
 | #129 | Syncthing peers on pegasus and serenity | clean, draft | Rewrites `hosts/pegasus/home.nix`; land or close before W3 and W16 touch that file. #144 (ChatGPT desktop) is closed. |
 | #261 | `nix-check.yml`: the docs-only skip diffs a PR against its merge parent | clean, draft | Merge. A one-hunk fix to #255's detection step. |
 | #39 / #40 | Unification survey and tracking issue | #39 closed; #40 open | Replace #40's checklist with a pointer here, or close it. |
@@ -876,7 +882,10 @@ the part this item has to write.
 
 The per-host shape, deferred with decision 10 but drafted against comin's
 modes: majel `without` from the day it joins, as the canary, since it holds
-nothing stateful until Home Assistant arrives last; hopper and hamilton
+nothing stateful (Home Assistant is deferred) and runs without LUKS, so a
+change that needs a reboot also lands there first; an agent session deploys
+to it by pushing a `testing-majel` branch, which comin applies with `test`
+and which a reboot discards; hopper and hamilton
 `without` once ephemeral (§5), pulling the aarch64 closure from memory-alpha;
 memory-alpha `auto` with a delay and the health hook, after a canary month on
 majel; pegasus `manual` with `services.comin.desktop` notifications and a
@@ -1040,8 +1049,8 @@ the Pis are rebuilt, W16a (serenity's kitty), and W20 once the upstream
 nixflix option has landed and the fork bump that carries it has been
 switched. Each carries a deploy checklist in the PR body and a
 `MANUAL-STEPS.md` section keyed by its PR number. Home Assistant (#141) is
-the last piece of software to migrate and comes after everything above, on
-majel.
+the last piece of software to migrate and comes after everything above; its
+host is open, since porting it to majel is deferred.
 
 **Deferred, not in any wave.** W22, W23 and W24 wait on decision 10. W22
 could join Wave 1 at any time if the owner wants the secrets check on its
@@ -1077,7 +1086,8 @@ own.
 4. [x] **W9 timing relative to #141.** Settled: after. Home Assistant is the
    last piece of software to migrate into the fleet, so #141 is rebased onto
    the shared Traefik module and the W8 helper once both exist, and W9 does
-   not wait on it.
+   not wait on it. Porting it to majel is deferred (2026-12-25); majel is
+   the canary instead, and #141's host is decided when it lands.
 5. [x] **W10's Beszel agent.** Native nixpkgs module or `oci-containers`.
    Settled by #248: the pinned nixpkgs has `services.beszel.agent` with an
    `environmentFile`, and pegasus runs it. W10 follows for galactica.
@@ -1098,7 +1108,8 @@ own.
 10. [ ] **Deployment and test automation (W22 to W24).** Deferred by the
     owner until closer to implementation, with one lean recorded: comin is
     the pull tool, accepting that it never reboots, beside deploy-rs for
-    pushed deploys (decision 6, settled). Still open: which hosts may
-    ever switch unattended and under what health gate (the per-host
-    confirmer modes in W24 are a draft); and whether the VM tests are worth
-    their CI minutes.
+    pushed deploys (decision 6, settled). Settled on 2026-12-25: majel
+    switches unattended, as the agent-controlled canary, without LUKS for
+    now. Still open: which other hosts may ever switch unattended and under
+    what health gate (the per-host confirmer modes in W24 are a draft); and
+    whether the VM tests are worth their CI minutes.
