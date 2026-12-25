@@ -3,6 +3,7 @@
 {
   imports = [
     ./docker-networks.nix
+    ./fleet.nix
     ./letsencrypt.nix
     ./motd.nix
     ./smart.nix
