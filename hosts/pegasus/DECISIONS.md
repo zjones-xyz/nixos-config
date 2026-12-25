@@ -257,6 +257,10 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
     starting with version 12.x"). `floorp-bin` is free (MPL-2.0/MIT, no
     `allowUnfree` needed) and already in the pinned nixpkgs — just swapped
     the package name, no new input.
+    **Removed 2026-12-10:** nixpkgs dropped `floorp-bin` from both 26.05 and
+    unstable ("limited maintainer capacity"). Dropped rather than vendored
+    into `pkgs/`, since that would mean maintaining a browser package that
+    nixpkgs gave up on.
   - **Opera** — nixpkgs dropped `opera` outright ("removed due to lack of
     maintenance"); the attribute still exists only as a throw. *alt
     considered:* hand-writing a derivation from Opera's `.deb` in `pkgs/`

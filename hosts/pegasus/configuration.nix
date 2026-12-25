@@ -143,6 +143,11 @@
   # started from the LAN directly, not just over the tailnet.
   programs.mosh.enable = true;
 
+  # ── nix-ld ──────────────────────────────────────────────────────────────────
+  # A stub /lib64/ld-linux loader so prebuilt binaries run unpatched: uv's
+  # downloaded Pythons, pip wheels with native code, npx/uvx MCP servers.
+  programs.nix-ld.enable = true;
+
   # ── Remote Desktop (xrdp) ────────────────────────────────────────────────────
   # Supersedes KRDP, which can only mirror an already-logged-in session — see
   # DECISIONS.md. xrdp/xorgxrdp spins up an independent Plasma-X11 session per
