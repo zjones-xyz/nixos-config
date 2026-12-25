@@ -1723,15 +1723,14 @@ to be nearly free.
 The question this section answers is deliberately narrow: *what can be given up
 without giving up reliability?* §13d is the half of the answer that says "no".
 
-### 13a. There is no wattmeter on this machine — and the pending UPS is one
+### 13a. There is no wattmeter on this machine — but the UPS is one
 
 The X9SCM-F's BMC has no PSU power sensor (no PMBus on this board; `ipmi-sensors`
 gives fans, voltages and temperatures, never wattage), so §2's IPMI access cannot
-answer this. The instrument is already queued for another reason: `MANUAL-STEPS.md`
-§6 is waiting to make galactica the NUT server, and once `power.ups` is up,
-`upsc ups` reports `ups.load` and — on most models — `ups.realpower`. That is the
-before/after meter this whole section wants, arriving with work already on the
-list.
+answer this. The instrument arrived with work already on the list: **#294 made galactica the
+NUT server for the rack UPS**, so `upsc ups` now reports `ups.load` and — on most
+models — `ups.realpower`. That is the before/after meter this whole section
+wants, and §17 step 1 is no longer waiting on anything.
 
 `turbostat` is the second instrument and needs nothing at all: this generation
 reports package power over RAPL, so the CPU half of §13c item 2 can be measured

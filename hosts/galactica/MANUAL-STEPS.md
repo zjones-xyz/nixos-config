@@ -1526,8 +1526,8 @@ and it is free.
 closed and items 6–9 below retired with it. §13e is still the reason, and still
 what to read before anyone proposes parking a disk here again.
 
-1. [ ] **Baseline at the wall.** Falls out of §6 for free — once `power.ups` is
-   up, `upsc ups` reports `ups.load` and usually `ups.realpower`. Record the
+1. [ ] **Baseline at the wall.** ✅ Unblocked: #294 made galactica the NUT
+   server, so `upsc ups` now reports `ups.load` and usually `ups.realpower`. Record the
    idle figure here before changing anything else, or every later number is
    uninterpretable. The BMC cannot substitute: this board has no PSU power
    sensor.
