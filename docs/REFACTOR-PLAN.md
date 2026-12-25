@@ -1000,7 +1000,7 @@ graph TD
   P139["#139 nrebuild.sh aliases"]:::pr
   P141["#141 Home Assistant (last)"]:::pr
   P253["#253 majel joins the fleet"]:::pr
-  P129["#129 / #144 pegasus home.nix"]:::pr
+  P129["#129 pegasus home.nix"]:::pr
   PiDecision(["Pi resolver rebuild decision<br/>hopper DECISIONS §5"]):::decision
   UpstreamPR(["upstream nixflix indexersFile PR"]):::decision
 
