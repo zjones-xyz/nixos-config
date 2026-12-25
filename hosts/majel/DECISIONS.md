@@ -31,3 +31,40 @@ and galactica pair up from Battlestar Galactica.
   the house.
 - **Battlestar Galactica and Firefly** have no ship's AI to borrow from.
   Galactica survived because its computers were *not* networked.
+
+---
+
+## 2. Role: the fleet's canary first, Home Assistant later
+
+**majel joins the fleet as the canary host, not yet as the Home Assistant
+host, and runs without root encryption until something stateful lands on
+it** (2026-12-25). *Alternatives:* onboard it as planned with Home Assistant
+and PLAN.md §4's option B (TPM2 unlock); onboard it as the canary but with
+the fleet default unlock (option A).
+
+*Why defer Home Assistant:* the owner is delaying the port. The refactoring
+plan (`docs/REFACTOR-PLAN.md`, #246) wants a host that holds nothing
+stateful, takes every shared module first, runs any deploy automation first,
+and can be reimaged without loss. majel is that host for as long as Home
+Assistant stays off it. Home Assistant remains the last piece of software to
+migrate into the fleet (#246 decision 4), and which host it lands on is
+decided then.
+
+*Why option D now:* §4 rejected "no root encryption" because it failed one
+of #141's two stated goals, the protection of Home Assistant's tokens and
+occupancy history. With nothing of that kind on the box, the goal does not
+apply yet, and a canary that an agent session deploys to without the owner
+in the loop has to come back from a reboot on its own, kernel and initrd
+changes included. Option B would also do that, but it adds TPM enrolment to
+the first install for a host that is going to be reimaged more than once.
+
+*Consequences accepted:*
+
+- majel's sops age key (its SSH host key) sits on plain disk, so its secrets
+  file carries only what majel itself needs and never a fleet-wide value.
+- An agent session reaches it by pushing a `testing-majel` branch that comin
+  applies (#246 W24), since a cloud session has no route to the LAN;
+  deploy-rs (#246 W25) is for a session that runs on pegasus or serenity.
+- §4's question is answered for now, not closed: when Home Assistant or any
+  other stateful service is scheduled for majel, it is reinstalled with
+  option B, and that reinstall is the moment to re-read §4.

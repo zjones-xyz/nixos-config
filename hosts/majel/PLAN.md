@@ -145,6 +145,10 @@ is the natural place to make an exception**, and to record it as one.
 - If A is chosen instead, #141 §3.1's fourth mitigation (Zigbee group bindings,
   ESPHome on-device automations) stops being optional.
 
+**Decided 2026-12-25:** D for now, because Home Assistant is deferred and
+majel joins as the fleet's canary only (`DECISIONS.md` §2). B when the first
+stateful service is scheduled for it.
+
 ⚠ NixOS side: `boot.initrd.systemd.enable = true` (systemd-cryptenroll's TPM2
 unlock needs the systemd initrd). Check that `luks-remote-unlock.nix` works
 with that. It feeds `systemd-tty-ask-password-agent`, which suggests it
@@ -307,7 +311,9 @@ host makes unnecessary. Suggested:
 1. [x] **The name** — `majel` (`DECISIONS.md` §1).
 2. [x] **Which 310S variant**: `310S-08ASR`, with 8 GB of RAM and a 128 GB SSD (§2).
    The system serial comes from the BIOS, since the case has no label.
-3. [ ] **Unattended boot: B (TPM2) or A (fleet default)?** (§4)
+3. [x] **Unattended boot: B (TPM2) or A (fleet default)?** (§4) — D for now,
+   while majel is only the canary; B when something stateful arrives
+   (`DECISIONS.md` §2).
 4. [ ] **Radios: move them as-is, or proxies and network-attach?** (§1.1.)
    This depends on #141 §12 A4–A7, which are still unanswered.
 5. [ ] **Where does it physically live?** On the Pi's shelf (radio position), or
