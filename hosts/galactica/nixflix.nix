@@ -59,19 +59,20 @@ in
       # MANUAL-STEPS.md §8) — NOT the module's 192.168.1.0/24 default. With
       # the default left in place the confined services' web UIs are simply
       # unreachable from the LAN, which presents as "qBittorrent is down".
-      accessibleFrom = [ "192.168.8.0/24" ];
+      allowedIngress = [ "192.168.8.0/24" ];
     };
 
     # ── Indexers ────────────────────────────────────────────────────────────
-    # Prowlarr reaches FlareSolverr on loopback; two upstream corrections
-    # live below the nixflix block.
+    # Prowlarr reaches FlareSolverr on loopback.
     flaresolverr.enable = true;
 
     prowlarr = {
       enable = true;
       config = {
         apiKey._secret = config.sops.secrets."nixflix/prowlarrApiKey".path;
-        hostConfig = arrHostConfig;
+        # ⚠ Not loopback like the rest: Chaptarr and Shelfmark dial it from
+        # their containers (reading-acquisition.nix). Same for SABnzbd below.
+        hostConfig = arrHostConfig // { bindAddress = "0.0.0.0"; };
       };
     };
 
@@ -141,20 +142,59 @@ in
     # ⚠ The notif units own Settings → Connect on every *arr: anything not
     # declared here is deleted on their next run (DECISIONS.md §10). The
     # Lidarr → Navidrome rescan is the other entry, on by default.
-    notif.ntfy = {
-      enable = true;
-      serverUrl = "https://ntfy.monitor.zjones.dev";
-      topics = [ "nixflix" ];
-      # Events are off in each *arr's schema until set. Imports, upgrades
-      # and anything needing a hand; not grabs. Keys each *arr lacks are ignored.
-      onDownload = true;
-      onReleaseImport = true;
-      onUpgrade = true;
-      onHealthIssue = true;
-      onManualInteractionRequired = true;
-      onDownloadFailure = true;
-      onImportFailure = true;
-    };
+    #
+    # Imports, upgrades and anything needing a hand; not grabs. Each service
+    # block turns most events on by default, so `only` sets every one.
+    notif.ntfy =
+      let
+        only = wanted: all: lib.genAttrs all (event: lib.elem event wanted) // { enable = true; };
+        sonarr = only [ "onDownload" "onUpgrade" "onHealthIssue" "onManualInteractionRequired" ] [
+          "onGrab"
+          "onDownload"
+          "onUpgrade"
+          "onImportComplete"
+          "onSeriesAdd"
+          "onSeriesDelete"
+          "onEpisodeFileDelete"
+          "onEpisodeFileDeleteForUpgrade"
+          "onHealthIssue"
+          "onHealthRestored"
+          "onApplicationUpdate"
+          "onManualInteractionRequired"
+        ];
+      in
+      {
+        serverUrl = "https://ntfy.monitor.zjones.dev";
+        topics = [ "nixflix" ];
+        inherit sonarr;
+        sonarr-anime = sonarr;
+        radarr = only [ "onDownload" "onUpgrade" "onHealthIssue" "onManualInteractionRequired" ] [
+          "onGrab"
+          "onDownload"
+          "onUpgrade"
+          "onMovieAdded"
+          "onMovieDelete"
+          "onMovieFileDelete"
+          "onMovieFileDeleteForUpgrade"
+          "onHealthIssue"
+          "onHealthRestored"
+          "onApplicationUpdate"
+          "onManualInteractionRequired"
+        ];
+        lidarr = only [ "onReleaseImport" "onUpgrade" "onHealthIssue" "onDownloadFailure" "onImportFailure" ] [
+          "onGrab"
+          "onReleaseImport"
+          "onUpgrade"
+          "onArtistAdd"
+          "onArtistDelete"
+          "onAlbumDelete"
+          "onHealthIssue"
+          "onHealthRestored"
+          "onDownloadFailure"
+          "onImportFailure"
+          "onApplicationUpdate"
+        ];
+      };
 
     # ── Music: acquisition ──────────────────────────────────────────────────
     # ⚠ Points at a FRESH media/music. SHARES.md marks `music` Protected, and
@@ -166,12 +206,19 @@ in
       config = {
         apiKey._secret = config.sops.secrets."nixflix/lidarrApiKey".path;
         hostConfig = arrHostConfig;
+
+        # ⚠ nixflix's defaults rewrite tags in place. Imports are hardlinks, so
+        # that corrupts the torrents still seeding from the same files.
+        metadataProvider = {
+          writeAudioTags = "no";
+          scrubAudioTags = false;
+        };
       };
     };
 
     # ── Music: playback ─────────────────────────────────────────────────────
     # Navidrome belongs here — audio transcoding is cheap (MANUAL-STEPS.md §12
-    # "Music"). MusicFolder defaults to lidarr's mediaDirs head; read-only.
+    # "Music"). MusicFolder defaults to lidarr's mediaDirs head.
     navidrome = {
       enable = true;
       users.z = {
@@ -180,7 +227,7 @@ in
         userName = "z";
         isAdmin = true;
         password._secret = config.sops.secrets."nixflix/navidromePassword".path;
-        # ⚠ Applied at user CREATION only — and navidrome-users-config also
+        # ⚠ Applied at user CREATION only — and navidrome-users also
         # logs in WITH this value on every switch, so rotating the secret
         # alone both fails to change the login and breaks the next switch.
         # Rotate in Navidrome's UI FIRST, then here. MANUAL-STEPS.md §12.
@@ -205,6 +252,9 @@ in
         # presents as a Traefik-looking 403 while loopback keeps working.
         # `usenet`, matching the Traefik subdomain (traefik-galactica.nix).
         host_whitelist = "usenet.arr.internal,usenet.arr.zjones.dev";
+
+        # For the containers, as Prowlarr's bindAddress above.
+        host = "0.0.0.0";
       };
     };
 
@@ -298,98 +348,13 @@ in
     '')
   ];
 
-  # ── FlareSolverr: two corrections to upstream's wiring ────────────────────
-  # Local because the nixflix-exp fork does not carry them correctly yet;
-  # delete as it adopts them.
-  # MANUAL-STEPS.md §12 "FlareSolverr" carries the full argument.
-  # (1) Upstream's 30s readiness probe dies inside the cold Chromium launch
-  #     (43s on fast hardware) and an ExecStartPost failure kills the unit —
-  #     a permanent restart loop. Raised to 180s.
-  #     ⚠ TimeoutStartSec moves WITH it: the probe runs inside the start
-  #     phase, where systemd's 90s default would kill it first.
-  # (2) `requires` on flaresolverr relaxed to `wants`: a failed start CANCELS
-  #     the dependent's job (result 'dependency' — no Restart, no visibility).
-  #     Safe because the script only calls Prowlarr's API, with ?forceSave=true.
-  #
-  # Both guarded with mkIf: an unguarded override of a disabled service would
-  # CREATE a bare unit systemd refuses.
-  systemd.services.flaresolverr = lib.mkIf config.nixflix.flaresolverr.enable {
-    serviceConfig = {
-      # One curl retrying internally, not a curl+sleep fork pair per second on
-      # the CPU that is busy launching the Chromium being waited for.
-      ExecStartPost = lib.mkForce (
-        pkgs.writeShellScript "wait-for-flaresolverr" ''
-          ${pkgs.curl}/bin/curl -sf --retry 180 --retry-delay 1 --retry-all-errors --retry-connrefused \
-            --max-time 5 --retry-max-time 180 \
-            http://127.0.0.1:${toString config.nixflix.flaresolverr.port}/ >/dev/null 2>&1 || {
-            echo "FlareSolverr did not become ready within 180s" >&2
-            exit 1
-          }
-        ''
-      );
-
-      # 240 not 180: the probe's own message reports a slow start, rather
-      # than systemd's generic timeout killing it mid-poll.
-      TimeoutStartSec = 240;
-    };
-  };
-
-  systemd.services.prowlarr-indexer-proxies = lib.mkIf config.nixflix.prowlarr.enable {
-    requires = lib.mkForce [
-      "prowlarr-config.service"
-      "prowlarr-tags.service"
-    ];
-    wants = [ "flaresolverr.service" ];
-  };
-
-  # ── navidrome-create-admin: survive a slow first start ────────────────────
-  # Upstream's oneshot has no Restart, so one timed-out readiness wait means
-  # the admin is never created and nothing retries. The script is idempotent,
-  # so retrying is safe.
-  systemd.services.navidrome-create-admin = lib.mkIf config.nixflix.navidrome.enable {
-    serviceConfig = {
-      Restart = "on-failure";
-      RestartSec = 30;
-    };
-
-    # Bounded, or "retries visibly" is false: the NixOS default burst (5 over
-    # 10s) never trips at RestartSec = 30, and a unit cycling through
-    # `activating` forever never reaches `failed` — less visible than failing
-    # once. Five tries over half an hour rides out a slow boot, then stops.
-    startLimitIntervalSec = 1800;
-    startLimitBurst = 5;
-  };
-
-  # ── SABnzbd's per-category complete directories ───────────────────────────
-  # nixflix's qBittorrent module makes a tmpfiles entry per category; its
-  # SABnzbd module stops at `complete_dir`. So `complete/<category>` does not
-  # exist until the first finished download there, and the *arrs report that as
-  # "cannot see this directory… adjust the folder's permissions" — a misleading
-  # guess, since they cannot tell missing from unreadable.
-  #
-  # Derived from the evaluated category list, so a new *arr cannot be left
-  # without one. `*` is skipped: it means "default", not a subdirectory.
-  systemd.tmpfiles.settings."11-sabnzbd-categories" = lib.mergeAttrsList (
-    map
-      (cat: {
-        "${config.nixflix.usenetClients.sabnzbd.settings.misc.complete_dir}/${cat.dir}".d = {
-          inherit (config.nixflix.usenetClients.sabnzbd) user group;
-          mode = "0775";
-        };
-      })
-      (
-        lib.filter (cat: (cat.dir or "") != "")
-          config.nixflix.usenetClients.sabnzbd.settings.categories
-      )
-  );
-
   # ── ProtonVPN NAT-PMP → qBittorrent listen port ───────────────────────────
-  # nixflix's vpn.openVPNPorts does two jobs — publish a STATIC forwarded port
+  # nixflix's vpn.allowedTCPPorts does two jobs — publish a STATIC forwarded port
   # AND open it in the namespace firewall — and Proton fits neither: its
   # NAT-PMP leases last ~60s and the port changes on reconnect. So this loop
   # owns both halves; leaving either undone means no peer can initiate a
   # connection, which kills seeding. If the provider ever changes to static
-  # forwarding, delete this block and set openVPNPorts instead.
+  # forwarding, delete this block and set allowedTCPPorts instead.
   systemd.services.protonvpn-natpmp = {
     description = "Renew ProtonVPN NAT-PMP forward and publish it to qBittorrent";
 
@@ -461,8 +426,9 @@ in
   environment.systemPackages = [ pkgs.libnatpmp ];
 
   # ── ProtonVPN tunnel health check ─────────────────────────────────────────
-  # wg.service is a RemainAfterExit oneshot, so an outage AFTER boot is
-  # silent: the namespace black-holes qBittorrent's packets and nothing fails.
+  # wg.service only builds the namespace and wg-tunnel.service is a oneshot, so
+  # an outage is silent: the namespace black-holes qBittorrent's packets and
+  # nothing fails.
   # ⚠ Handshake age, not reachability, is the signal — Proton's gateway may
   # ignore ICMP, so the ping exists only to provoke a rekey and its exit
   # status is deliberately ignored.
@@ -472,7 +438,7 @@ in
     # Not confined: `wg show` needs CAP_NET_ADMIN, so root + `ip netns exec`.
     # Deliberately NOT BindsTo wg.service — that would CANCEL this job on wg
     # failure instead of failing it loudly, and loud is the point.
-    after = [ "wg.service" ];
+    after = [ "wg.service" "wg-tunnel.service" ];
 
     serviceConfig = {
       Type = "oneshot";

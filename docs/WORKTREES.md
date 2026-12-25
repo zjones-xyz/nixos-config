@@ -98,7 +98,7 @@ document opens with.
 
 Checked with Nix 2.28.4, on a purpose-built repository rather than on
 inference. No host pins `nix.package`, so the fleet runs whatever nixpkgs
-`nixos-26.05` ships — close to this, not guaranteed identical:
+`nixos-26.11` ships — close to this, not guaranteed identical:
 
 - **A worktree is a valid flake directory.** `nix eval` resolves it, despite
   `.git` being a *file* containing `gitdir: …` rather than a directory.

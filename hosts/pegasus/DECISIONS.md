@@ -58,6 +58,9 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
    choice is left recorded in `modules/nixos/performance.nix` so returning to scx
    is a one-word change; whether `scx_lavd` specifically is the culprit, or scx
    in general, is untested.
+   *26.11:* nixpkgs replaced `services.scx` with `services.scx-loader`; the
+   choice now sits in `config.default_sched` and returning is still one word
+   (`enable`). `scx_lavd` is in its default `scx.rustscheds` set.
 3. **Router → Olla** — *alt:* LiteLLM (heavier; virtual keys/budgets). *Why:* the
    brief's choice; single Go binary, local-first, health-check failover. Packaged
    from source in `modules/nixos/olla-router.nix`. **Olla is not in nixpkgs.**
@@ -257,6 +260,10 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
     starting with version 12.x"). `floorp-bin` is free (MPL-2.0/MIT, no
     `allowUnfree` needed) and already in the pinned nixpkgs — just swapped
     the package name, no new input.
+    **Removed 2026-12-10:** nixpkgs dropped `floorp-bin` from both 26.05 and
+    unstable ("limited maintainer capacity"). Dropped rather than vendored
+    into `pkgs/`, since that would mean maintaining a browser package that
+    nixpkgs gave up on.
   - **Opera** — nixpkgs dropped `opera` outright ("removed due to lack of
     maintenance"); the attribute still exists only as a throw. *alt
     considered:* hand-writing a derivation from Opera's `.deb` in `pkgs/`
@@ -1562,6 +1569,15 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   `compiler` = nice 1, with no `sched`, `ioclass` or `cgroup` key, and has
   no rule for `cc1plus` or `nix-daemon`. Nothing is moved out of the
   daemon's cgroup or re-policied.
+  *26.11:* nixpkgs removed the `ananicy` package that supplied those rules,
+  so `performance.nix` now builds the same rev's `ananicy.d` itself
+  (byte-identical to what 26.05 installed). CachyOS's rule set, the packaged
+  alternative, was rejected: it types `nix` and `nix-daemon` as `BG_CPUIO`
+  (nice 16, `ioclass` idle, `sched` idle), the idle-class build policy
+  rejected above. `system76-scheduler`, which 26.11's COSMIC module enables
+  by default, is off for the same reason (`desktop-cosmic.nix`): its stock
+  rules put compilers in an idle-class `batch` profile and renice the rest of
+  `system.slice`, and it would fight ananicy over the same processes.
   *Memory:* `max-jobs × cores` is the real cap — each C++ compiler process
   is ~1–2 GB. Was `auto × 0` = 16 jobs × 16 threads, up to 256 compilers.
   Now `max-jobs = 4`, `cores = 8`: at most 32 compiler processes (2× the
@@ -1924,6 +1940,23 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   `MemoryHigh` was never what protected the session; it only slowed the
   build.
 
+- **`mimeapps.list` is forced, and drift is saved, 2026-11-04.** Apps that
+  "set as default" or "always open with" swap Home Manager's link for a
+  plain file. The next switch then backs it up under the host's single
+  `backupFileExtension`, and fails once a backup by that name already
+  exists. With `force`, the switch overwrites the file instead. Before that,
+  an activation step saves the app's copy and a diff against the declared
+  file to `~/.local/state/mimeapps-drift/` and sends a desktop notification.
+  The notification is needed because `nrs` only prints the Home Manager
+  unit's output when it fails. Wanted entries go into `xdg.mimeApps`; the
+  first drift copy added the Ferdium handler and two "open with" entries,
+  and the 2026-12-24 one added `.docx`.
+  `force` is set on `home.file` with `mkForce`: `xdg.configFile` is
+  assigned wholesale for OrcaSlicer, and xdg.nix passes its own
+  `force = false` through.
+  *Alt rejected:* `backupCommand` with a timestamp. It would also fix the
+  failing switch, but it applies to every file Home Manager manages, and it
+  only moves the drift aside without showing it.
 - **Bambuddy's CA via a bwrap bind-mount, not an `overrideAttrs`,
   2026-12-02.** Orca's network plugin (OBN) trusts printers only via
   `printer.cer` in Orca's resources dir, and `SLIC3R_FHS` compiles that dir
@@ -1971,20 +2004,15 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   *Revisit:* 2.5 has a per-printer "HTTPS CA File" that writes its own
   `printer.cer` with extra CAs. It might replace the bwrap wrapper (entry
   above), but it's untested here.
-- **Discord overrides from #290, 2026-12-04.** `home.nix` carries two
-  overrides on the lane's `discord`, and they last for different lengths of
-  time.
-  *`build_info.json` backport.* From 1.0.171 Discord loads its bundled
+- **Discord overrides from #290, 2026-12-04.** `home.nix` carried two
+  overrides on the lane's `discord`. Only the `libnvcuvid` shim remains.
+  *`build_info.json` backport — removed 2026-12-12 (#299),* once the lane
+  carried NixOS/nixpkgs#596428. What it did: from 1.0.171 Discord loads its bundled
   modules only when `resources/build_info.json` sets `disableUpdater` and
-  `localModulesRoot`, and the lane's package doesn't write them yet. Without
+  `localModulesRoot`, and the lane's package didn't write them yet. Without
   them Discord stops at launch with "Cannot find module
-  'discord_desktop_core'". The override adds them with `jq`. This is only the
-  `build_info.json` half of NixOS/nixpkgs#596428. Upstream also drops the
-  wrapper's module staging and updater patching, which are now dead code but
-  harmless, so they aren't copied. Removal is tracked in #291, because the
-  scheduled bump won't remove it.
-  *`libnvcuvid` shim.* This replaces the §21 `/dev/null` mask and stays
-  after #291. Discord 1.0.171 asks niri for DMA-BUF frames only when it finds
+  'discord_desktop_core'". The override added them with `jq`.
+  *`libnvcuvid` shim.* This replaces the §21 `/dev/null` mask and stays. Discord 1.0.171 asks niri for DMA-BUF frames only when it finds
   an H.264 encoder. The full mask also took NVENC, so every share failed at
   once. The shim refuses NVDEC decoder creation and passes everything else
   through to the real library. Inside Discord's sandbox, NVENC then works and
@@ -2009,3 +2037,70 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   upstream's last release was May 2025, so the app lane buys nothing
   (`docs/NIXPKGS-APPS.md`). Move it there only if a newer release lands on
   unstable first.
+
+- **Amethyst beside Limo, 2026-12-11 (#302)** — a second native mod
+  manager, alongside Limo rather than replacing it. *alt:* Deployd
+  (Rust/GTK4, Bethesda and REDEngine games), which was asked for first. Its
+  author withdrew it: the GitHub repo is gone and the Nexus page has been
+  hidden since 2026-10-24. Only a third-party copy of the 0.9.1 beta
+  survives, with no one to fix it.
+  *Why Amethyst:* packaged in nixpkgs, actively released (2.6.4), Qt with
+  Nexus downloads, LOOT and umu/Proton tool launching.
+  *`-unfree` variant:* identical but for RAR support in its bundled 7zz;
+  many Nexus mods ship as `.rar`. Unfree, so Hydra doesn't cache it and it
+  builds on the host.
+  *From `pkgs`, not `pkgsApps`:* 26.11 carries 2.6.4, the same as unstable,
+  so the app lane buys nothing (`docs/NIXPKGS-APPS.md`).
+
+## Eval sandbox (#305, 2026-12-24)
+
+`modules/nixos/eval-sandbox`, driven by `evalbox`. It runs other people's
+repos, and models that may be less trusted, under opencode. opencode's own
+`SECURITY.md` says it is not a sandbox, and pegasus holds SSH keys, 1Password
+and tailnet access.
+
+**What it defends.** The host, LAN, tailnet, other tasks and the client's API
+key, against code running as root in a VM.
+**What it doesn't.** An allowed domain can still receive uploads, so the
+allowlist narrows leaks without ruling them out. The VM can spend money
+through the key proxy, so use spend-capped keys. A hypervisor escape is out
+of scope.
+
+- **One VM per task.** *alt:* a container. Docker here is rootful with no user
+  namespace remapping, and tasks need Docker themselves. A VM also makes
+  "reset" a matter of replacing one disk file.
+- **microvm.nix's guest module, our own service.** Its host module restarts
+  VMs whenever the guest closure changes, which is most `nixpkgs-apps` bumps,
+  and restarts a guest that powered itself off. Each task pins its VM build
+  with a GC root, so results stay comparable until `evalbox upgrade`. The cost
+  is about 4 GB of store per build still in use.
+- **No route and no DNS in the VM.** It reaches two host ports: Squid (domain
+  allowlist per task) and Caddy (adds the API key, model-call paths only).
+  *alt:* NAT with a firewall. Domain rules need name resolution, and DNS is
+  itself a way out.
+- **A separate nftables table beside the iptables firewall.** The host opens
+  SSH, mosh and slicer ports on every interface, and Docker enables
+  forwarding, so "not in `trustedInterfaces`" isn't enough. Don't turn on
+  `networking.nftables` for this: it would break Docker's rules.
+- **`load` sends only the chosen commit and its ancestors.** A plain clone
+  carries every branch, and in an eval a later commit may hold the answer.
+  `--all-refs` opts out.
+- **`reset` rebuilds the disk from host-side copies.** The host never mounts a
+  disk that a VM has written to, so there are no snapshots to roll back.
+- **herdr attaches over plain SSH** (`herdr --remote eval-<task>`). A hostile
+  VM can still set the clipboard and draw anything in that window.
+- **VS Code opens in a caged browser by default.** An ordinary browser would
+  give the VM's page the LAN and every localhost service, and Ollama accepts
+  any localhost page. The one outside host it can use is Microsoft's
+  `vscode-cdn.net`, static files that preview panes load from. *alt:*
+  code-server, which bundles those, but Hydra doesn't build it on 26.11, so
+  each bump would compile it here. Remote-SSH (`--desktop`) is opt-in because
+  a hostile server can run code in the local editor.
+- **State in its own btrfs subvolume**, logs included. btrbk skips nested
+  subvolumes and Borg only reads `/home/z`, so client data reaches neither.
+- **Expected eval warning:** "cloud-hypervisor supports systemd-notify via
+  vsock". Setting a CID would silence it by opening another host-guest channel.
+
+*Revisit if* 12 GB per VM is too little (`homelab.evalSandbox.memoryMiB`, then
+`evalbox upgrade`), or a project has to build with Nix inside the VM, which
+needs a writable store.

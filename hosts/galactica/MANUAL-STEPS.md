@@ -165,6 +165,8 @@ containers once the *arr stack is running, independent of the size cap.
 
 ## 6. Tower's UPS
 
+➜ **Superseded by §#294**, which adopts this draft and runs it in one window with the `s-768C` swap.
+
 galactica is to be the NUT server (the UPS plugs in here; memory-alpha is
 already a live client via `modules/nixos/nut-client.nix`). The config below
 was drafted in `configuration.nix` and moved here until the hardware step is
@@ -663,7 +665,7 @@ disk for anything seeding, and slow). Do not "tidy up" by creating
    sudo ip netns exec wg iptables -L natpmp -v -n            # ← accepted: the same NNNNN, tcp AND udp
    ```
    The `natpmp` chain is the sidecar's, rebuilt on every port change;
-   `vpnNamespaces.wg.openVPNPorts` is empty on purpose and must stay that
+   `nixflix.vpn.allowedTCPPorts` is empty on purpose and must stay that
    way — it takes a static port, and Proton has none. qBittorrent's own view
    is Settings → Connection, and it must show the same number.
 
@@ -1003,18 +1005,13 @@ to work.
 
 ### FlareSolverr
 
-Enabled, with two local corrections to upstream's wiring that
-`hosts/galactica/nixflix.nix` explains at length. In short: upstream gives the
-readiness probe 30 seconds, but FlareSolverr's startup includes a cold
-Chromium launch measured at 43s on a *modern* cloud runner — and a failed
-`ExecStartPost` kills the unit, so on this 2012 Xeon the stock timeout risks a
-permanent restart-loop rather than a stumble. The probe is raised to 180s.
-Separately, upstream makes `prowlarr-indexer-proxies` *require*
-`flaresolverr.service`, so one failed start cancels the proxy-configuration
-job outright and nothing ever re-queues it — Prowlarr comes up with no proxy
-and stays that way silently. That is relaxed to `wants`, which is safe because
-the script only ever calls Prowlarr's own API and saves with `forceSave=true`
-(no validation call to the proxy).
+Its startup includes a cold Chromium launch, measured at 43s on a *modern*
+cloud runner, and a failed readiness probe kills the unit. Upstream now allows
+120s inside a 180s start timeout, so the local overrides are gone (#280). If
+this 2012 Xeon overruns that, raise `ExecStartPost` and `TimeoutStartSec`
+together in `nixflix.nix`, both with `lib.mkForce`. `prowlarr-indexer-proxies`
+requires FlareSolverr, so after a failed first start run
+`sudo systemctl start prowlarr-ready.target` once it is up.
 
 Worth confirming on first boot: `journalctl -u flaresolverr` should show it
 becoming ready once, not looping, and Prowlarr's Settings → Indexer Proxies
@@ -2288,3 +2285,170 @@ creates `/tank/arm` as a plain directory on tank's root dataset.
    scoped.
 10. [ ] **Dashboard.** Confirm the `ARM` entry in Media Management renders
     (`sh-automatic-ripping-machine.png`) and its status dot is green.
+
+## #294 Replace `s-768C` with `s-0057`; galactica serves the UPS — one maintenance window
+
+Two changes that share one power-off. `s-0057` (Patriot P210 512 GB) takes
+`s-768C`'s place in `tank`'s special vdev, by the §21 procedure: open the new
+disk beside the old one, `zpool replace`, then retire the old one. Only ~9 GiB
+lives on the special vdev, so the resilver takes minutes. The rack UPS, an APC
+Back-UPS Pro BR1500G (secondhand, new battery), moves onto galactica's USB and
+galactica becomes the NUT server. This replaces §6, whose draft this PR adopts.
+Only steps 4–8 need the machine off; everything else runs live.
+
+**Before the window**
+
+1. [x] **`nut/upsmonPassword` into `secrets/galactica.yaml`**, the same value as
+   in `secrets/memory-alpha.yaml`. Pegasus's admin key opens both files, so it
+   was copied there with `sops -d --extract … | jq -R . | sops set
+   --value-stdin …`. Without this key the system will not build.
+2. [x] **Pre-build on galactica** so a mistake shows up before the downtime:
+   `git fetch && git switch galactica-special-swap-ups && sudo nixos-rebuild
+   build --flake .#galactica`. Don't switch yet: the crypttab line's disk doesn't
+   exist. ⚠ `sudo` even for a build: the private nixflix input's token file is
+   root-only, so without it the fetch fails with a 404.
+3. [x] **Data cable.** The BR1500G's data port is RJ45-shaped but needs APC's
+   USB cable (`940-0127`); an Ethernet cable will not work.
+4. [ ] **Decide what goes on the battery outlets.** galactica, plus memory-alpha
+   and the switch between them if memory-alpha is to shut down cleanly too:
+   its FSD signal arrives over the network, so the switch has to stay up.
+
+**Downtime**
+
+5. [ ] Power off (memory-alpha first if it is moving). Put `s-0057` on a free
+   LSI lead (ports 2–7). **Leave `s-768C` connected.** Move the power cords to
+   the battery outlets and connect the USB data cable.
+6. [x] **BIOS: restore on AC power loss = Power On** (on Supermicro X9 boards,
+   usually Advanced → Boot Feature). `ups-killpower` turns the UPS output off at
+   the end of an FSD shutdown; this setting is what brings the host back when
+   mains returns. Root is LUKS, so it then waits for `unlock-tower`.
+7. [x] Boot and unlock. **Read the P210's serial.** It reports `P210…0057`,
+   not the label's `*3296`, so the ID is `s-0057` (`docs/DISK-DRAWER.md`) and
+   both PRs were renamed to match.
+8. [x] **`nut-scanner -U`** must show `driver = "usbhid-ups"` (vendor `051D`).
+   Anything else: change `driver` in `configuration.nix`.
+
+**Live — no further downtime**
+
+9. [x] **Partition, a byte-for-byte copy of `s-8162`'s layout** (420 GiB from
+   sector 2048, LUKS type, the rest left free as overprovisioning). This
+   overwrites the P210's partition table, so check `$d` first:
+   ```sh
+   d=$(ls /dev/disk/by-id/ata-Patriot_P210_512GB_*0057)
+   printf 'label: gpt\nstart=2048, size=880803840, type=CA7D7CCB-63ED-4C53-861C-1742536059CC, name=galactica-special-0057\n' \
+     | sudo sfdisk "$d"
+   ```
+10. [x] **LUKS it like the other members**, with the UUID this PR's crypttab
+    line expects. Parameters are `s-8162`'s, read 2026-12-05:
+    ```sh
+    sudo cryptsetup luksFormat --type luks2 --cipher aes-xts-plain64 --key-size 512 \
+      --sector-size 512 --pbkdf argon2id --uuid ca56976c-5883-453a-93f9-d6566551be5f \
+      --key-file /run/secrets/luks/arrayKeyFile "$d-part1"
+    sudo cryptsetup luksAddKey --key-file /run/secrets/luks/arrayKeyFile "$d-part1"  # slot 1: fleet recovery passphrase
+    sudo cryptsetup luksDump "$d-part1"   # slots 0 and 1; compare with special-8162's
+    sudo cryptsetup open --allow-discards --key-file /run/secrets/luks/arrayKeyFile "$d-part1" special-0057
+    ```
+11. [x] **Switch** (`sudo nixos-rebuild switch --flake .#galactica`). Before
+    the replace, so a reboot during it reopens both disks.
+12. [x] **`sudo zpool replace tank special-768C /dev/mapper/special-0057`**, then
+    `zpool status tank` until the resilver finishes. `special-768C` detaches by
+    itself at the end.
+13. [x] **The UPS answers.** `upsc ups@localhost` reads `ups.status: OL` with a
+    sane `battery.charge` and `battery.runtime`. On memory-alpha,
+    `upsc ups@tower.internal` reads the same and `journalctl -u upsmon -b` shows
+    it logged in. Optional: pull the UPS's mains plug for a minute and watch
+    `OB` then `OL` on both. Don't run `upsmon -c fsd` unless you want everything
+    to shut down.
+
+**Retire `s-768C`**
+
+14. [ ] **#295: drop `special-768C`** (crypttab line, import ordering,
+    smartd override). Switch, then cold-boot once, pulling `s-768C` off its LSI
+    lead while powered off. Before that, `sudo cryptsetup close special-768C` and
+    `sudo cryptsetup luksErase` its partition. `tank` must import ONLINE with
+    `special-0057`.
+
+    Switched, closed and erased on 2026-12-24; the switch did not close the
+    mapping itself. Until the disk comes out, the SSH login message shows
+    smartd's attr-5 warning for it, since the override is gone; that clears
+    itself 3 days after the pull.
+    1. [ ] Cold boot with `s-768C` pulled; `tank` imports ONLINE.
+15. [ ] **Docs** (straight to `main`): `HARDWARE-MAP.md` rows and port for
+    `s-0057` in and `s-768C` out, its §5 caddy label list; `DISK-DRAWER.md`
+    rows swapped, keeping `s-768C`'s attr-5 note; `fleet-inventory` locations.
+    Print the `s-0057` caddy label.
+
+**Optional, after the window — small files onto the special vdev** (`DECISIONS.md` §#294)
+
+16. [ ] **Set the threshold pool-wide.** `tank/appdata` keeps its own `64K`:
+    ```sh
+    sudo zfs set special_small_blocks=32K tank
+    zfs get -r -o name,value,source special_small_blocks tank   # appdata 64K local, the rest 32K inherited
+    ```
+    Only new writes follow it.
+17. [ ] **Move existing small files**, one dataset at a time, on the ones you
+    browse. Read the special vdev's `ALLOC` in `zpool list -v tank` before and
+    after; expect a few GiB, not tens.
+    ```sh
+    sudo zfs rewrite -P -r -x /tank/sort/public
+    sudo zfs rewrite -P -r -x /tank/photos/immich_archived
+    ```
+    `-P` keeps blocks' logical birth times (`physical_rewrite` is enabled on
+    `tank`), so they don't show up as changed in snapshots or incremental sends.
+    Skip the cold `backups/*` unless browsing them turns out to be slow.
+
+## #280 NixOS 26.11 — owner steps around the switch
+
+galactica switches last. It is the only live resolver (hopper and hamilton
+aren't in service), so AdGuard 0.107 → 1.0 gets its first run here. nixflix
+goes from 3.2 to 7.1 with it (zjones-xyz/nixflix-exp#6, whose description has
+the full list of changes).
+
+**Before switching**
+
+1. [ ] **Merge nixflix-exp#6** as a merge commit, with `[skip ci]` in its
+   message. The pin is that PR's head, so nothing here moves.
+2. [ ] **Lidarr's naming.** Settings → Media Management: compare the track
+   formats and "Rename Tracks" with nixflix's defaults, which now replace them
+   on every run. To keep yours, set `nixflix.lidarr.config.naming` first.
+   Defaults, single and multi-disc:
+   ```
+   {Album Title} ({Release Year})/{Artist Name} - {Album Title} - {track:00} - {Track Title}
+   {Album Title} ({Release Year})/{Medium Format} {medium:00}/{Artist Name} - {Album Title} - {track:00} - {Track Title}
+   ```
+3. [ ] **What the new units delete unless it is declared.** Check that none of
+   these holds anything you want:
+   - Prowlarr → Settings → Notifications.
+   - Navidrome's libraries, apart from the first. Files are never touched.
+   - Prowlarr → Settings → Download Clients → Mapped Categories, which are
+     reset to nixflix's own list.
+4. [ ] **FlareSolverr's start time.** `journalctl -u flaresolverr` around the
+   last boot: well under 120s from Starting to Started. If not, see §12
+   "FlareSolverr".
+5. [ ] **Snapshot the *arr state.** The databases migrate on first start, one
+   way. `zfs list /tank/appdata/nixflix` names the dataset; then
+   `sudo zfs snapshot -r <dataset>@pre-26.11`.
+6. [ ] **Have a second resolver ready** on the client you are switching from,
+   in case AdGuard 1.0 doesn't come up.
+
+**After switching**
+
+7. [ ] Reboot with `unlock-tower` and the BMC console ready. systemd goes
+   260 → 262 and the kernel changes; root waits at LUKS.
+8. [ ] **AdGuard 1.0:** the web UI loads, `dig @192.168.8.190 example.com`
+   answers, and `systemctl status adguardhome-sync` shows the router replica
+   still syncing.
+9. [ ] **nixflix:** `systemctl --failed` is empty and
+   `systemctl list-units '*-ready.target'` shows every app active. Prowlarr
+   still lists its indexers and five apps, Chaptarr included.
+10. [ ] **Lidarr → Settings → Metadata:** "Tag Audio Files" is Never and
+    "Scrub Existing Tags" is off.
+11. [ ] **Containers:** Test in Chaptarr's and Shelfmark's settings reaches
+    Prowlarr and SABnzbd. The other *arrs now answer only through Traefik, so
+    `192.168.8.190:<port>` no longer opens them.
+12. [ ] **ntfy:** use Test on each *arr's ntfy entry under Settings → Connect.
+13. [ ] **VPN:** `systemctl status wg-tunnel protonvpn-healthcheck` is clean and
+    qBittorrent shows a listen port.
+14. [ ] **Bazarr:** both instances still download and write subtitles. 26.11
+    runs them under tighter sandboxing.
+15. [ ] **UPS (#294):** `upsc -l` still lists the UPS.

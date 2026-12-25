@@ -30,6 +30,8 @@
     ../../modules/nixos/printing.nix
     ../../modules/nixos/luks-remote-unlock.nix
     ../../modules/nixos/prebuild.nix
+    # Disposable VMs for contract eval work (`evalbox`); DECISIONS.md.
+    ../../modules/nixos/eval-sandbox
     # olla-router.nix is deliberately parked: its build runs olla's own Go
     # test suite, which has a wall-clock assertion that fails under the Nix
     # sandbox. ollama.nix works standalone. Re-enable steps: MANUAL-STEPS §5.
@@ -142,6 +144,11 @@
   # rather than scoped to tailscale0 only, so a mosh session survives being
   # started from the LAN directly, not just over the tailnet.
   programs.mosh.enable = true;
+
+  # ── nix-ld ──────────────────────────────────────────────────────────────────
+  # A stub /lib64/ld-linux loader so prebuilt binaries run unpatched: uv's
+  # downloaded Pythons, pip wheels with native code, npx/uvx MCP servers.
+  programs.nix-ld.enable = true;
 
   # ── Remote Desktop (xrdp) ────────────────────────────────────────────────────
   # Supersedes KRDP, which can only mirror an already-logged-in session — see

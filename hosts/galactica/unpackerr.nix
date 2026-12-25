@@ -4,7 +4,8 @@
 #
 # ⚠ TORRENTS only. SABnzbd unpacks its own archives, so pointing this at the
 # usenet path would have two things racing to delete the same files.
-# Host-local because nixpkgs has no `services.unpackerr`. DECISIONS.md §9.
+# Host-local: it predates nixpkgs' `services.unpackerr` (26.11), which isn't
+# evaluated here yet. DECISIONS.md §9.
 
 let
   inherit (config) nixflix;

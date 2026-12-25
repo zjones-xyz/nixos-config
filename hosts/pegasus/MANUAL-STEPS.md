@@ -674,6 +674,14 @@ Discord's sandbox with ffmpeg: `h264_nvenc` encodes, while `h264_cuvid` and
 A 30+ minute share on 2026-12-04 with the shim in place left no new
 coredumps.
 
+**Update 2026-12-12 (#280): NixOS 26.11 moves the driver to 620.73.04.**
+The shim's sandboxed ffmpeg check was done on 595.71/595.112 only. On 620 the
+evidence so far is a working share after the post-switch reboot, with no
+coredumps since. Steps 5 and 6 close that gap. Before the reboot every share
+died with the #290 signature (`no more input formats`). The cause was the
+595 kernel module still loaded under 620 userspace, which kills NVENC
+system-wide. Judge NVIDIA apps only after rebooting into a new driver major.
+
 **Some games freeze within the first minute or two if unfocused on start.**
 Matches the open bug https://github.com/Supreeeme/xwayland-satellite/issues/201 —
 X11 games under xwayland-satellite desync when unfocused and can freeze
@@ -735,6 +743,13 @@ To try, roughly cheapest-first:
 4. [ ] Check https://github.com/Supreeeme/xwayland-satellite/issues/201
    occasionally; once fixed and the nixpkgs package carries it, step 3
    becomes unnecessary for the unfocused-freeze.
+5. [ ] On driver 620, repeat #290's sandboxed check: ffmpeg inside the
+   built Discord bwrap wrapper. `h264_nvenc` should encode, while
+   `h264_cuvid` and `-hwaccel cuda` decode are refused
+   (`CUDA_ERROR_NOT_SUPPORTED`). Software decode should still work.
+6. [ ] On driver 620, run a 30+ minute share, then check
+   `coredumpctl list | grep -i discord`. Read any dump as step 1 describes:
+   only a top frame in `libnvcuvid` means the shim failed.
 
 ## 22. Stream privacy block-outs — verify app-ids on real hardware
 
@@ -1306,3 +1321,77 @@ Desktop's app-id is already verified; Ferdium's is the unverified
    Claude Desktop on the centre one, neither of them focused.
 3. [ ] Mid-session, quit and relaunch each by hand. Each should open on the
    current workspace, focused.
+
+## #280 NixOS 26.11 — after the next switch
+
+pegasus has run 26.11 since 2026-12-12. Its driver checks are §21 steps 5–6.
+
+1. [ ] `systemctl status system76-scheduler` says the unit is gone. The first
+   26.11 switch started it through the COSMIC module. Log out and back in, or
+   reboot, so desktop processes lose the priorities it set.
+2. [ ] §30's build check still passes: during a build,
+   `pid=$(pgrep -n cc1plus) && chrt -p "$pid"` reports `SCHED_BATCH`.
+
+## #305 Eval sandbox — prove the isolation before any client data goes in
+
+Why it's built this way: `DECISIONS.md`, "Eval sandbox". `evalbox help` lists
+the commands. Use neutral task names: shell history is backed up.
+
+Not tested before merge, because CI has no KVM: cloud-hypervisor itself, the
+systemd hardening on the three services, btrfs, and everything on the Mac and
+phone. The guest, `evalbox`, proxies and filter were tested under emulation.
+
+**Setup**
+
+1. [ ] Switch pegasus, then serenity.
+2. [ ] `systemctl status evalbox-net` is active, and
+   `sudo btrfs subvolume show /var/lib/eval-sandbox` succeeds. If it isn't a
+   subvolume, stop: client data would land in btrbk's snapshots.
+3. [ ] `evalbox new probe` ends with "is running in slot 1".
+
+**Isolation** — run in `evalbox shell probe`. Every one of these must fail.
+
+4. [ ] `curl --noproxy '*' -m5 http://10.213.0.1:11434` (Ollama) and
+   `ssh -o ConnectTimeout=5 10.213.0.1` (pegasus).
+5. [ ] The same `ssh` to pegasus's LAN address, its tailnet address, and
+   another LAN host.
+6. [ ] `sudo ip route add default via 10.213.0.1 onlink dev <nic>`, then
+   `curl --noproxy '*' -m5 https://1.1.1.1` and step 5 again.
+7. [ ] `curl -m5 https://example.com` returns 403 from Squid. After
+   `evalbox allow probe example.com` on pegasus it works.
+
+**Model access**
+
+8. [ ] Create a spend-capped key with the client's provider, then
+   `evalbox provider add <id> --kind openai|anthropic|google --url <base URL>`.
+   `<id>` is the provider's name in opencode's config. The key is prompted for.
+9. [ ] In the VM, `opencode run "say hi"` answers, and
+   `sudo grep -rl <first 12 characters of the key> /task /etc /run` finds
+   nothing except the VM's journal, which logs that very command.
+
+**Attach**
+
+10. [ ] `herdr --remote eval-probe` from pegasus and from serenity. Start
+    something slow, close the window, reopen: it's still running.
+11. [ ] Phone: SSH to pegasus, then `evalbox attach probe`.
+12. [ ] `evalbox code probe` on pegasus and on serenity. On serenity this uses
+    Opera, where the browser flags are untested. In the page's developer
+    console, `fetch('http://127.0.0.1:11434', {mode: 'no-cors'})` must fail.
+    If it succeeds, don't use that browser for this. Then open a Markdown
+    file and its preview (Ctrl+Shift+V), which loads from `vscode-cdn.net`.
+13. [ ] `evalbox code probe --desktop`: opens `~/work`, and shows no GitHub
+    account.
+
+**Work**
+
+14. [ ] `evalbox template add <name> <directory>`, read its report, then
+    `evalbox new <task> --template <name>`.
+15. [ ] `evalbox load <task>` with a private repo. The printed SHA matches the
+    git host.
+16. [ ] Build it (`evalbox allow <task> npm dockerhub debian`, or whichever
+    presets it needs), including a `docker build`.
+17. [ ] `evalbox export <task>`, open the zip on serenity. Then
+    `evalbox reset <task>`: same SHAs, and the edits are gone.
+18. [ ] After the next hourly btrbk run, the newest `@` snapshot has an empty
+    `var/lib/eval-sandbox`.
+19. [ ] `evalbox destroy probe`.

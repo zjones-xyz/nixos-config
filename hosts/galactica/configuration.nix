@@ -431,7 +431,7 @@
       "array-T97E"
       "array-YWAH"
       "special-3255"
-      "special-768C"
+      "special-0057"
       "special-8162"
     ];
   };
@@ -476,7 +476,8 @@
       special-3255 UUID=016d6496-2bc1-456d-bdcc-21ca45436d5e ${
         config.sops.secrets."luks/arrayKeyFile".path
       } luks,discard,nofail
-      special-768C UUID=f0a8f677-290b-4607-9422-d3cbd43b7666 ${
+      # s-768C's replacement (MANUAL-STEPS.md §#294). UUID set at luksFormat --uuid.
+      special-0057 UUID=ca56976c-5883-453a-93f9-d6566551be5f ${
         config.sops.secrets."luks/arrayKeyFile".path
       } luks,discard,nofail
       special-8162 UUID=2fccd949-3fad-4a91-a218-c55aab11c553 ${
@@ -500,13 +501,13 @@
   # construction rather than by luck.
   virtualisation.docker.daemon.settings.bip = "172.17.0.1/16";
 
-  # The fleet's 500M cap would waste the 48G logs partition. `mkAfter`, not
-  # `mkForce`: journald.conf is last-key-wins, so this extends the fleet
-  # default rather than replacing it — dropping this line falls back sanely.
-  services.journald.extraConfig = lib.mkAfter ''
-    SystemMaxUse=32G
-    MaxRetentionSec=180day
-  '';
+  # The fleet's 500M cap would waste the 48G logs partition. The fleet values
+  # are mkDefault (common.nix), so these plain sets override just these two
+  # keys — dropping them falls back sanely.
+  services.journald.settings.Journal = {
+    SystemMaxUse = "32G";
+    MaxRetentionSec = "180day";
+  };
 
   # ── LUKS SSH unlock (root only — DECISIONS.md §7) ──────────────────────────
   # Shared flow: modules/nixos/luks-remote-unlock.nix. The host piece is the
@@ -569,10 +570,32 @@
   #   id = "CONFIRM_ME_FROM_PANGOLIN"; # Pangolin → Sites → create "galactica"
   # };
 
-  # ── NUT — pending: galactica is to be the UPS server ───────────────────────
-  # Deliberately NOT modules/nixos/nut.nix (that file is hopper's own server
-  # config, not a template). The ready-to-paste config, the naming constraints
-  # nut-client.nix imposes, and the nut-scanner step are MANUAL-STEPS.md §6.
+  # ── NUT server — the rack UPS (APC BR1500G) is on galactica's USB ─────────
+  # Not modules/nixos/nut.nix: that is hopper's own server, not a template.
+  # memory-alpha's nut-client.nix hardcodes `ups@tower.internal` and `monuser`,
+  # so neither name is free here. nixpkgs' ups-killpower cuts the UPS output at
+  # the end of an FSD shutdown, so restore-on-AC-loss can bring the host back.
+  power.ups = {
+    enable = true;
+    mode = "netserver";
+    ups.ups = {
+      driver = "usbhid-ups"; # checked against nut-scanner -U before the switch
+      port = "auto";
+      description = "Rack UPS (APC Back-UPS Pro BR1500G)";
+    };
+    upsd.listen = [ { address = "0.0.0.0"; } ]; # memory-alpha connects over the LAN
+    openFirewall = true;
+    upsmon.monitor.local = {
+      system = "ups@localhost";
+      type = "primary";
+      user = "monuser";
+      passwordFile = config.sops.secrets."nut/upsmonPassword".path;
+    };
+    users.monuser = {
+      passwordFile = config.sops.secrets."nut/upsmonPassword".path;
+      upsmon = "primary";
+    };
+  };
 
   # ── sops-nix ────────────────────────────────────────────────────────────────
   # x86_64, builds its own closure (unlike hopper/hamilton, which need
@@ -583,6 +606,8 @@
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
     secrets = {
       "luks/middenKeyFile" = { };
+      # Must equal memory-alpha's `nut/upsmonPassword` (its client logs in as monuser).
+      "nut/upsmonPassword" = { };
       # owner = "z": each agent's compose invocation reads these.
       "beszel/hubKey".owner = "z";
       "beszel/agentToken".owner = "z";
@@ -610,13 +635,6 @@
   # ~20 h spinner long test clear of the scrub, which starts on the 1st and
   # runs ~12 h. No stagger: the index counts every disk, SSDs included.
   homelab.smart.selfTests = "(S/../../7/03|L/../15/./03)";
-  # s-768C has read attr 5 FAILING_NOW (raw 0, spare pool 180 = 0) since before
-  # the pool was built (HARDWARE-MAP.md). Ignore the stuck flag; warn when the
-  # raw remap count moves. Listed before DEVICESCAN, which then skips it.
-  services.smartd.devices = [{
-    device = "/dev/disk/by-id/ata-CT480BX500SSD1_2422E8B6768C";
-    options = "-i 5 -R 5!";
-  }];
 
   # Flipped after staging issuance was proven (which is what the flag is
   # for). Separate cert storage per CA, so this is freely reversible.
