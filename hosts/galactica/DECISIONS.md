@@ -538,10 +538,13 @@ nothing in between.
 and the number-to-indexer mapping is only in the fork. The `/nix/store` copy
 of the generated script names the indexers, but that is local to galactica.
 
-*Nothing is carried by hand any more.* `nixflix.nix` used to override
-FlareSolverr's readiness probe, `prowlarr-indexer-proxies`' dependencies,
-navidrome-create-admin's restarts and SABnzbd's category directories.
-Upstream 7.1 covers all four, so #280 deleted them. The one module change the
+*Overrides, since #280.* `nixflix.nix` used to carry four. Upstream 7.1 now
+covers two: FlareSolverr's readiness probe and SABnzbd's category directories.
+`prowlarr-indexer-proxies` still requires FlareSolverr, and relaxing that no
+longer helps, because Prowlarr tests the proxy before saving it; a failed
+first start needs the manual command in MANUAL-STEPS.md §12 "FlareSolverr".
+Navidrome's wait moved into `navidrome.service` itself, so the bounded restart
+moved there too, and is the only one of the four kept. The one module change the
 fork still holds is a longer *arr API wait (300 attempts, 360 s start
 timeout): upstream's 90 attempts run under systemd's 90 s default, which a
 first start that migrates every database can overrun. The exit below has to

@@ -1331,6 +1331,8 @@ pegasus has run 26.11 since 2026-12-12. Its driver checks are §21 steps 5–6.
    reboot, so desktop processes lose the priorities it set.
 2. [ ] §30's build check still passes: during a build,
    `pid=$(pgrep -n cc1plus) && chrt -p "$pid"` reports `SCHED_BATCH`.
+3. [ ] IPv6 still works with the eval sandbox's filter loaded: `ping -6 -c3`
+   to the router's `fe80::…%<nic>` address answers. Skip if the LAN has none.
 
 ## #305 Eval sandbox — prove the isolation before any client data goes in
 

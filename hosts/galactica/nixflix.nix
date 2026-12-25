@@ -348,6 +348,21 @@ in
     '')
   ];
 
+  # ── Navidrome: retry a slow first start ───────────────────────────────────
+  # nixflix's readiness probe fails the unit if the API isn't up in 120s, and
+  # nothing restarts it. `direct` keeps the units that require Navidrome
+  # waiting through a retry instead of cancelling them. Bounded, so a broken
+  # Navidrome still ends up `failed` and can't hang a switch.
+  systemd.services.navidrome = lib.mkIf config.nixflix.navidrome.enable {
+    serviceConfig = {
+      Restart = "on-failure";
+      RestartSec = 10;
+      RestartMode = "direct";
+    };
+    startLimitIntervalSec = 900;
+    startLimitBurst = 3;
+  };
+
   # ── ProtonVPN NAT-PMP → qBittorrent listen port ───────────────────────────
   # nixflix's vpn.allowedTCPPorts does two jobs — publish a STATIC forwarded port
   # AND open it in the namespace firewall — and Proton fits neither: its

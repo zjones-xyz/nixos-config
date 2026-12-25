@@ -51,15 +51,20 @@ let
       }
       # The egress proxy resolves names itself, so an allowed name could point
       # at the LAN or tailnet. Checked here, on the address really dialled.
-      chain output {
-        type filter hook output priority -150; policy accept;
-        meta skuid != "evalbox-egress" accept
+      chain egress {
         ct state established accept
         meta l4proto { tcp, udp } th dport 53 accept
         meta nfproto ipv6 reject
         ip daddr { ${lib.concatStringsSep ", " blocked} } reject
         tcp dport { 80, 443 } accept
         reject
+      }
+      # ⚠ Match the proxy's uid, never `skuid != … accept`: packets the kernel
+      # sends itself have no uid and match neither, so the host's IPv6 neighbour
+      # discovery would land in the rejects.
+      chain output {
+        type filter hook output priority -150; policy accept;
+        meta skuid "evalbox-egress" jump egress
       }
     }
   '';

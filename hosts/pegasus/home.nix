@@ -525,18 +525,21 @@ in
   # anything worth keeping into xdg.mimeApps above.
   # Set on home.file (xdg.configFile is assigned wholesale for Orca below);
   # mkForce because xdg.nix passes its own force = false through.
+  # Both copies: Home Manager also links the older location under dataHome.
   home.file."${config.xdg.configHome}/mimeapps.list".force = lib.mkForce true;
+  home.file."${config.xdg.dataHome}/applications/mimeapps.list".force = lib.mkForce true;
   home.activation.saveMimeappsDrift = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
-    f=${lib.escapeShellArg "${config.xdg.configHome}/mimeapps.list"}
-    if [[ -f "$f" && ! -L "$f" && ! -v DRY_RUN ]]; then
+    saveMimeapps() {
+      local f="$1" dir saved bus
+      [[ -f "$f" && ! -L "$f" && ! -v DRY_RUN ]] || return 0
       dir=${lib.escapeShellArg "${config.xdg.stateHome}/mimeapps-drift"}
-      saved="$dir/mimeapps.list.$(date +%Y%m%d-%H%M%S)"
+      saved="$dir/$2.$(date +%Y%m%d-%H%M%S)"
       mkdir -p "$dir"
       cp "$f" "$saved"
       ${pkgs.diffutils}/bin/diff -u --label declared --label "$f" \
-        "$newGenPath/home-files/${lib.removePrefix "${config.home.homeDirectory}/" config.xdg.configHome}/mimeapps.list" \
+        "$newGenPath/home-files/''${f#${lib.escapeShellArg "${config.home.homeDirectory}/"}}" \
         "$f" > "$saved.diff" || true
-      warnEcho "mimeapps.list was changed outside Home Manager and will be overwritten."
+      warnEcho "$f was changed outside Home Manager and will be overwritten."
       warnEcho "The app's copy: $saved (diff: $saved.diff)"
       cat "$saved.diff"
       bus="/run/user/$(id -u)/bus"
@@ -545,7 +548,9 @@ in
           -a "Home Manager" "mimeapps.list overwritten" \
           "An app changed default apps. Its copy and a diff: $saved.diff" || true
       fi
-    fi
+    }
+    saveMimeapps ${lib.escapeShellArg "${config.xdg.configHome}/mimeapps.list"} mimeapps.list
+    saveMimeapps ${lib.escapeShellArg "${config.xdg.dataHome}/applications/mimeapps.list"} applications-mimeapps.list
   '';
 
   # ── "Show in folder" → Dux Files, not Nautilus ─────────────────────────────

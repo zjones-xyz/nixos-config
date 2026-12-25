@@ -942,7 +942,7 @@ disk for anything seeding, and slow). Do not "tidy up" by creating
 
 11. [ ] **Bumping nixflix later is a deliberate, two-step move**, not a
    `nix flake update`. Since #197 the input is the `zjones-xyz/nixflix-exp`
-   fork itself, pinned to an exact revision its CI has cleared against 26.05.
+   fork itself, pinned to an exact revision its CI has cleared against 26.11.
    To move it: merge upstream into the fork, let its CI go green, then set the
    fork's merge commit here. `DECISIONS.md` §10 has the procedure. A bare
    branch URL would let a routine update pull an unrehearsed revision into
@@ -955,14 +955,10 @@ folder (`media/anime`), which nixflix treats as a first-class service:
 Prowlarr registers it as its own application and both download clients get a
 matching category, so anime stays separated end to end.
 
-**There is no `radarr-anime`, and adding one is not symmetric.** nixflix ships
-no such module. The generic builder would happily produce one — it defines its
-own systemd unit rather than wrapping nixpkgs' single-instance
-`services.radarr`, so a second instance is architecturally fine — but the
-*name* `sonarr-anime` is enumerated by hand in about fifteen places (Prowlarr's
-application list, the qBittorrent and SABnzbd category maps, Recyclarr's
-profiles, the UID table in `globals.nix`). A `radarr-anime` would run and be
-reachable, and would be wired into none of them without local patches to each.
+**There is no `radarr-anime` here.** nixflix has shipped one since 6.1, but
+upstream already deprecates both `-anime` modules after 7.1 in favour of anime
+folders on the main Sonarr and Radarr, so don't add one. `sonarr-anime` will
+need that migration at a later bump.
 
 So anime films start in the **existing Radarr**, using their own root folder
 (e.g. `media/anime-movies`) and an anime quality profile — the common
