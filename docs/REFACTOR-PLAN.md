@@ -10,7 +10,9 @@ Refreshed on 2026-12-25 against `main` at `5dc50c4` and against the NixOS
 26.11 upgrade branch (#280), which this plan's PR now stacks on: every item
 below is written for the fleet on 26.11. The refresh folded in the host work
 merged since the first draft; #263 finished W5 outright, #294 did most of
-W14, and the deployment decisions (6 and 10) moved.
+W14, and the deployment decisions (6 and 10) moved. W26 was added the same
+day: VM tests for the shared modules, so a behaviour change is exercised
+before a physical host runs it.
 
 This supersedes the survey in #39 and the checklist in #40: both predate
 `luks-remote-unlock.nix`, the agent modules, the fleet registry (#107) and the
@@ -60,9 +62,12 @@ production limit of 50 per registered domain per week, with every group
 sharing `zjones.dev`. W6 through W9 each say what they do to keep the TLS
 configuration byte-identical.
 
-**A deployed host is the only real test for anything with runtime behaviour.**
-W9, W10, W13, W14, W16a and W20 change what runs. They carry deploy
-checklists and go one host at a time.
+**A VM first, then a deployed host.** W9, W10, W13, W14, W16a and W20
+change what runs. A shared module whose behaviour changes is exercised in a
+NixOS VM test before any host takes it (W26). A deployed host is still the
+only test for what a VM cannot hold: real secrets, hardware, state already
+on disk, and Let's Encrypt. So those items also carry deploy checklists and
+go one host at a time.
 
 **majel is the canary, under agent control.** majel (`hosts/majel/`,
 onboarding plan in #253) joins the fleet early and holds nothing stateful:
@@ -287,10 +292,11 @@ their `domains` list exactly as now.
 - Proof: no-op on galactica via the W0 CI table. Standalone eval of the
   module in a minimal NixOS config shows the rendered dynamic config identical
   for the `arr` and `read` groups and a flat group rendering with no
-  `domains`.
+  `domains`. W26's Traefik test, written against the module before the
+  rename, stays green with only its import path changed.
 - Hosts: none switch.
-- Depends on: W0, #105. #263 already declares the `proxy` network the way
-  this module expects.
+- Depends on: W0, W26, #105. #263 already declares the `proxy` network the
+  way this module expects.
 
 ### W7. galactica routes from the registry (registry Phase 2)
 
@@ -320,7 +326,8 @@ routes from the registry; Phase 3 is memory-alpha and `jellyfin.internal`
   `docs/FLEET-REGISTRY.md`.
 - Proof: no-op on galactica via the W0 CI table: same router names, same
   rules, same services, same `tls` blocks. Rendered `dynamicConfigOptions`
-  compared sorted on a standalone eval as the second check.
+  compared sorted on a standalone eval as the second check. W26's Traefik
+  test moves its routes to `homelab.traefik.routes` and still passes.
 - Hosts: none switch.
 - Depends on: W6, #107, #232.
 
@@ -347,8 +354,12 @@ consumers.
 
 - Files: new `modules/nixos/containers.nix`, ten galactica files.
 - Proof: no-op on galactica via the W0 CI table, container by container.
+  This PR adds `checks/vm-containers/` on W26's harness: one helper-built
+  container from a locally built image, asserting the directory and its
+  owner, the loopback publish, the route through Traefik, and that a
+  container with no secrets produces no env template.
 - Hosts: none switch.
-- Depends on: W5, W7.
+- Depends on: W7; W26 for the harness.
 
 ### W9. memory-alpha onto the shared Traefik module (registry Phase 3)
 
@@ -384,11 +395,15 @@ PR with a deploy checklist in `hosts/memory-alpha/MANUAL-STEPS.md`:
 - Proof: not a no-op. The W0 `--units` diff shows `traefik-docker.service`
   gone and `traefik.service` added, and nothing else. The rendered dynamic
   config lists the same router rules and the same `domains` lists as the old
-  compose labels, plus `jellyfin.internal`.
+  compose labels, plus `jellyfin.internal`. Before the switch, this PR adds
+  a memory-alpha-shaped case to W26's Traefik test: three domain groups, a
+  middleware served from the file provider, and the Docker provider routing
+  to a labelled stub container. Certificates and the acme.json copy stay
+  host-only checks.
 - Hosts: memory-alpha switches, with the acme.json copy and the
   `homelab-stacks` grep first. Expect one edge restart.
-- Depends on: W6, W7, #208. #141 follows W9 (decision 4), so W9 does not
-  wait on it.
+- Depends on: W6, W7, W26, #208. #141 follows W9 (decision 4), so W9 does
+  not wait on it.
 - PR title: `[memory-alpha] …`.
 
 ### W10. Agents off compose
@@ -488,6 +503,8 @@ notify hook galactica sets and hopper loses with W13.
 - Files: `hosts/galactica/configuration.nix` (the notify hook); `nut.nix`
   is deleted by W13.
 - Proof: galactica changes only in the upsmon notify path (W0 `--units`).
+  A W26 test with NUT's `dummy-ups` driver and a stub listener asserts that
+  an on-battery event reaches `homelab.alerts`.
 - Hosts: galactica switches.
 - Depends on: #209; W13 deletes hopper's copy afterwards.
 
@@ -627,7 +644,7 @@ later step, not part of this item.
 
 - Files: `CLAUDE.md`; the template applied to the next new section, not
   retrofitted.
-- Proof: the next three runtime PRs (W5, W9, W10) use it, and their review
+- Proof: the next three runtime PRs use it, and their review
   rounds carry no run-book wording findings.
 - Hosts: none.
 - Depends on: nothing.
@@ -775,6 +792,56 @@ avoids rebuilding the Rust crate on every machine.
 - Depends on: W0; W3 for the aliases; majel (#253) as the first target.
   Independent of W24.
 
+### W26. VM tests for the shared modules
+
+W0 proves a refactor changed nothing. Nothing in this plan proved that a
+behaviour change works before a physical host ran it: W9's proof was a diff
+of unit names and a comparison of rendered config, which shows what changed
+and not whether Traefik still routes. This item closes that for the modules
+a NixOS VM can hold. Each test boots a synthetic host, never a real host's
+configuration, imports the shared module with a small fixture, and asserts
+the module's contract from the outside.
+
+It lands before W6 so the Traefik test exists first and the rename has to
+keep it green. Two tests come with this PR, against code already on `main`:
+
+- **Traefik.** Import `traefik-galactica.nix` with one flat route and one
+  wildcard group pointing at a stub upstream on loopback. Request each name
+  over HTTPS and assert the stub's body comes back; assert an unknown name
+  does not route. Traefik serves its default certificate when issuance
+  fails, so routing is tested and issuance is not: the resolver's name and
+  each router's `domains` are asserted from the rendered config instead.
+- **Docker networks.** Two consumers of one `homelab.dockerNetworks` entry
+  start at once and both come up; then `docker network prune -f` runs and a
+  restarted consumer comes back. That is #263's bug as a regression test.
+
+What a VM test cannot have shapes the fixtures. There is no network, so
+images come from `dockerTools` and are loaded from the store, and the
+socket proxy's image is replaced by a stub. There is no host key, so the
+sops fixture is built by a derivation that generates an age key and
+encrypts a dummy secrets file with it at build time; no key is committed,
+which keeps CLAUDE.md's rule. Tailscale, borgmatic against BorgBase, the
+Beszel and Arcane agents and anything else that needs its far end are out
+of reach and stay host-tested.
+
+The rule for later items: a PR that changes the behaviour of a shared
+module adds or extends that module's test in the same PR. W8, W9 and W14
+name theirs. A pure refactor proven by W0 needs none.
+
+- Files: `checks/vm-traefik/`, `checks/vm-docker-networks/`, a shared
+  fixture file for the stub upstream, stub image and sops fixture,
+  `flake.nix` (the two `checks.x86_64-linux.*` outputs), a `vm-tests` job in
+  `nix-check.yml` beside the memory-alpha build and skipped on docs-only
+  changes, a line in CLAUDE.md's Layout and Workflow sections.
+- Proof: both green on `main`. Each is shown to fail for the right reason:
+  the Traefik test goes red with a route's upstream port changed, the
+  network test goes red on #263's parent commit. The job's first run prints
+  `test -w /dev/kvm`; `install-nix-action` is expected to enable KVM on the
+  hosted runner, and if it does not, the tests run on pegasus from
+  `prebuild` instead and the CI job only evaluates them.
+- Hosts: none.
+- Depends on: nothing. It goes first in Wave 2, or anywhere in Wave 1.
+
 ### Deferred: deployment and test automation (W22 to W24)
 
 The owner is deferring the decisions in these three items until closer to
@@ -823,9 +890,9 @@ LUKS root and assert port 2222 answers over DHCP and the passphrase unlocks;
 this is the one failure that turns automation into a site visit. (2) Start
 a unit as a non-root UID owning a tmpfiles `d` directory, run
 `switch-to-configuration` again, assert the owner and that the service still
-runs (#221's MariaDB lockout); with #263's per-start network ensure, the
-same VM asserts that two consumers starting at once both come up. Traefik route generation is an eval
-check and belongs in W12, not here. VM tests have no network, so the
+runs (#221's MariaDB lockout). These two are host-lifecycle tests; the
+shared modules' own behaviour is W26, which is scheduled and which this
+item reuses for its harness and CI job. VM tests have no network, so the
 compose-in-systemd agents are tested for their systemd wiring only.
 
 - Files: `checks/vm-luks-unlock/`, `checks/vm-switch-twice/`, a KVM job in
@@ -834,9 +901,8 @@ compose-in-systemd agents are tested for their systemd wiring only.
   `99-ethernet-default-dhcp` network removed; the switch-twice test goes red
   on #221's parent commit.
 - Hosts: none.
-- Depends on: confirming KVM on `ubuntu-latest` with the Nix installer in
-  use (`test -w /dev/kvm`), which the assessment could not verify. #263 is
-  merged, so nothing gates the docker-network half.
+- Depends on: W26, which sets up the harness and the KVM job and confirms
+  KVM on the runner.
 
 ### W24. Pull deploy with comin (deferred; owner leans yes)
 
@@ -959,6 +1025,7 @@ graph TD
   W20["W20 nixflix from upstream + sops indexers"]:::runtime
   W21["W21 nvfetcher for in-tree pins"]
   W25["W25 deploy-rs for push deploys"]
+  W26["W26 VM tests for shared modules"]
   W22["W22 sops key-presence check (deferred)"]:::deferred
   W23["W23 VM tests (deferred)"]:::deferred
   W24["W24 Pull deploy with comin (deferred)"]:::deferred
@@ -999,6 +1066,11 @@ graph TD
   W2 -.-> W4
   P107 --> P232
   P105 --> W6
+  W26 --> W6
+  W26 --> W9
+  W26 -.-> W8
+  W26 -.-> W14
+  W26 -.-> W23
   W5 --> W6
   W6 --> W7
   P107 --> W7
@@ -1031,20 +1103,22 @@ Three waves. Items inside a wave are independent and can go in any order or
 in parallel sessions.
 
 **Wave 1, mechanical, all no-ops.** W0 first, so every later PR, including the
-open ones, gets its CI table. Then merge #105, #107, #232 (rebased), #205
-(rebased), #208, #209; rebase and merge #207; decide #139; land or close #129
-and #144. Then in any order W1, W2, W3, W4, W11, W15, W16. Each is one
+open ones, gets its CI table. Then merge #105, #107, #232, #205
+(after #107), #208, #209, #248; re-check and merge #207; decide #139; land
+or close #129. Then in any order W1, W2, W3, W4, W11, W15, W16. Each is one
 `[all]` PR proven by W0, switched at leisure since nothing changes on the
 hosts. W17, W19, W21 and W25 go anywhere in this wave, W18 as soon as W0
 has produced its first tables; all five touch no host and pay back on every
 later PR.
 
-**Wave 2, galactica's Traefik.** W6, then W7, then W8, then W12; #263
-already did W5's work. All four are no-ops on galactica, proven by the W0 CI
-table.
+**Wave 2, galactica's Traefik.** W26, then W6, then W7, then W8, then W12;
+#263 already did W5's work. W26 adds tests and changes no host. The other
+four are no-ops on galactica, proven by the W0 CI table, with W26's Traefik
+test green at every step.
 
 **Wave 3, runtime changes, one host per PR.** W9 (memory-alpha's edge), W10
-(agents on galactica and pegasus), W14 (the upsmon notify hook, now that galactica serves the UPS), W13 when
+(agents on galactica and pegasus), W14 (the upsmon notify hook, now that
+galactica serves the UPS), W13 when
 the Pis are rebuilt, W16a (serenity's kitty), and W20 once the upstream
 nixflix option has landed and the fork bump that carries it has been
 switched. Each carries a deploy checklist in the PR body and a
@@ -1112,4 +1186,5 @@ own.
     switches unattended, as the agent-controlled canary, without LUKS for
     now. Still open: which other hosts may ever switch unattended and under
     what health gate (the per-host confirmer modes in W24 are a draft); and
-    whether the VM tests are worth their CI minutes.
+    whether W23's two host-lifecycle VM tests are worth their CI minutes.
+    The module tests are not part of this question: W26 is scheduled.
