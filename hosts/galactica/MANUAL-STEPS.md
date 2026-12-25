@@ -665,7 +665,7 @@ disk for anything seeding, and slow). Do not "tidy up" by creating
    sudo ip netns exec wg iptables -L natpmp -v -n            # ← accepted: the same NNNNN, tcp AND udp
    ```
    The `natpmp` chain is the sidecar's, rebuilt on every port change;
-   `vpnNamespaces.wg.openVPNPorts` is empty on purpose and must stay that
+   `nixflix.vpn.allowedTCPPorts` is empty on purpose and must stay that
    way — it takes a static port, and Proton has none. qBittorrent's own view
    is Settings → Connection, and it must show the same number.
 
@@ -942,7 +942,7 @@ disk for anything seeding, and slow). Do not "tidy up" by creating
 
 11. [ ] **Bumping nixflix later is a deliberate, two-step move**, not a
    `nix flake update`. Since #197 the input is the `zjones-xyz/nixflix-exp`
-   fork itself, pinned to an exact revision its CI has cleared against 26.05.
+   fork itself, pinned to an exact revision its CI has cleared against 26.11.
    To move it: merge upstream into the fork, let its CI go green, then set the
    fork's merge commit here. `DECISIONS.md` §10 has the procedure. A bare
    branch URL would let a routine update pull an unrehearsed revision into
@@ -955,14 +955,10 @@ folder (`media/anime`), which nixflix treats as a first-class service:
 Prowlarr registers it as its own application and both download clients get a
 matching category, so anime stays separated end to end.
 
-**There is no `radarr-anime`, and adding one is not symmetric.** nixflix ships
-no such module. The generic builder would happily produce one — it defines its
-own systemd unit rather than wrapping nixpkgs' single-instance
-`services.radarr`, so a second instance is architecturally fine — but the
-*name* `sonarr-anime` is enumerated by hand in about fifteen places (Prowlarr's
-application list, the qBittorrent and SABnzbd category maps, Recyclarr's
-profiles, the UID table in `globals.nix`). A `radarr-anime` would run and be
-reachable, and would be wired into none of them without local patches to each.
+**There is no `radarr-anime` here.** nixflix has shipped one since 6.1, but
+upstream already deprecates both `-anime` modules after 7.1 in favour of anime
+folders on the main Sonarr and Radarr, so don't add one. `sonarr-anime` will
+need that migration at a later bump.
 
 So anime films start in the **existing Radarr**, using their own root folder
 (e.g. `media/anime-movies`) and an anime quality profile — the common
@@ -1005,18 +1001,13 @@ to work.
 
 ### FlareSolverr
 
-Enabled, with two local corrections to upstream's wiring that
-`hosts/galactica/nixflix.nix` explains at length. In short: upstream gives the
-readiness probe 30 seconds, but FlareSolverr's startup includes a cold
-Chromium launch measured at 43s on a *modern* cloud runner — and a failed
-`ExecStartPost` kills the unit, so on this 2012 Xeon the stock timeout risks a
-permanent restart-loop rather than a stumble. The probe is raised to 180s.
-Separately, upstream makes `prowlarr-indexer-proxies` *require*
-`flaresolverr.service`, so one failed start cancels the proxy-configuration
-job outright and nothing ever re-queues it — Prowlarr comes up with no proxy
-and stays that way silently. That is relaxed to `wants`, which is safe because
-the script only ever calls Prowlarr's own API and saves with `forceSave=true`
-(no validation call to the proxy).
+Its startup includes a cold Chromium launch, measured at 43s on a *modern*
+cloud runner, and a failed readiness probe kills the unit. Upstream now allows
+120s inside a 180s start timeout, so the local overrides are gone (#280). If
+this 2012 Xeon overruns that, raise `ExecStartPost` and `TimeoutStartSec`
+together in `nixflix.nix`, both with `lib.mkForce`. `prowlarr-indexer-proxies`
+requires FlareSolverr, so after a failed first start run
+`sudo systemctl start prowlarr-ready.target` once it is up.
 
 Worth confirming on first boot: `journalctl -u flaresolverr` should show it
 becoming ready once, not looping, and Prowlarr's Settings → Indexer Proxies
@@ -2401,3 +2392,59 @@ Only steps 4–8 need the machine off; everything else runs live.
     `-P` keeps blocks' logical birth times (`physical_rewrite` is enabled on
     `tank`), so they don't show up as changed in snapshots or incremental sends.
     Skip the cold `backups/*` unless browsing them turns out to be slow.
+
+## #280 NixOS 26.11 — owner steps around the switch
+
+galactica switches last. It is the only live resolver (hopper and hamilton
+aren't in service), so AdGuard 0.107 → 1.0 gets its first run here. nixflix
+goes from 3.2 to 7.1 with it (zjones-xyz/nixflix-exp#6, whose description has
+the full list of changes).
+
+**Before switching**
+
+1. [ ] **Merge nixflix-exp#6** as a merge commit, with `[skip ci]` in its
+   message. The pin is that PR's head, so nothing here moves.
+2. [ ] **Lidarr's naming.** Settings → Media Management: compare the track
+   formats and "Rename Tracks" with nixflix's defaults, which now replace them
+   on every run. To keep yours, set `nixflix.lidarr.config.naming` first.
+   Defaults, single and multi-disc:
+   ```
+   {Album Title} ({Release Year})/{Artist Name} - {Album Title} - {track:00} - {Track Title}
+   {Album Title} ({Release Year})/{Medium Format} {medium:00}/{Artist Name} - {Album Title} - {track:00} - {Track Title}
+   ```
+3. [ ] **What the new units delete unless it is declared.** Check that none of
+   these holds anything you want:
+   - Prowlarr → Settings → Notifications.
+   - Navidrome's libraries, apart from the first. Files are never touched.
+   - Prowlarr → Settings → Download Clients → Mapped Categories, which are
+     reset to nixflix's own list.
+4. [ ] **FlareSolverr's start time.** `journalctl -u flaresolverr` around the
+   last boot: well under 120s from Starting to Started. If not, see §12
+   "FlareSolverr".
+5. [ ] **Snapshot the *arr state.** The databases migrate on first start, one
+   way. `zfs list /tank/appdata/nixflix` names the dataset; then
+   `sudo zfs snapshot -r <dataset>@pre-26.11`.
+6. [ ] **Have a second resolver ready** on the client you are switching from,
+   in case AdGuard 1.0 doesn't come up.
+
+**After switching**
+
+7. [ ] Reboot with `unlock-tower` and the BMC console ready. systemd goes
+   260 → 262 and the kernel changes; root waits at LUKS.
+8. [ ] **AdGuard 1.0:** the web UI loads, `dig @192.168.8.190 example.com`
+   answers, and `systemctl status adguardhome-sync` shows the router replica
+   still syncing.
+9. [ ] **nixflix:** `systemctl --failed` is empty and
+   `systemctl list-units '*-ready.target'` shows every app active. Prowlarr
+   still lists its indexers and five apps, Chaptarr included.
+10. [ ] **Lidarr → Settings → Metadata:** "Tag Audio Files" is Never and
+    "Scrub Existing Tags" is off.
+11. [ ] **Containers:** Test in Chaptarr's and Shelfmark's settings reaches
+    Prowlarr and SABnzbd. The other *arrs now answer only through Traefik, so
+    `192.168.8.190:<port>` no longer opens them.
+12. [ ] **ntfy:** use Test on each *arr's ntfy entry under Settings → Connect.
+13. [ ] **VPN:** `systemctl status wg-tunnel protonvpn-healthcheck` is clean and
+    qBittorrent shows a listen port.
+14. [ ] **Bazarr:** both instances still download and write subtitles. 26.11
+    runs them under tighter sandboxing.
+15. [ ] **UPS (#294):** `upsc -l` still lists the UPS.

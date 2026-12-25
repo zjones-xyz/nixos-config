@@ -504,7 +504,7 @@ same lesson from the other end of the pipeline.
 
 **The flake input is `zjones-xyz/nixflix-exp`, pinned to an exact revision.
 The fork is upstream `kiriwalawren/nixflix` merged in and proven by its own CI
-against nixos-26.05, plus one fork-only directory, `galactica/`, holding host
+against nixos-26.11, plus one fork-only directory, `galactica/`, holding host
 data that must not be public. The canary and the deployed module are now the
 same commit.**
 
@@ -538,15 +538,22 @@ nothing in between.
 and the number-to-indexer mapping is only in the fork. The `/nix/store` copy
 of the generated script names the indexers, but that is local to galactica.
 
-*Still carried by hand:* the fork does not (yet) carry three fixes galactica
-needs, so `hosts/galactica/nixflix.nix` re-applies them with `lib.mkForce`.
-They are the FlareSolverr readiness probe with the `TimeoutStartSec` that
-makes it effective (the fork's 120s probe still dies under systemd's 90s
-default), the `requires`→`wants` relaxation on prowlarr-indexer-proxies, and
-a bounded Restart on navidrome-create-admin. These overrides are silent on
-drift. Moving each one into the fork's modules, where its CI rehearses it,
-deletes the override. The old `allowedHosts` patch is gone: the merge brought
-upstream `11774fc`, and with it the import-from-derivation it cost.
+*Overrides, since #280.* `nixflix.nix` used to carry four. Upstream 7.1 now
+covers two: FlareSolverr's readiness probe and SABnzbd's category directories.
+`prowlarr-indexer-proxies` still requires FlareSolverr, and relaxing that no
+longer helps, because Prowlarr tests the proxy before saving it; a failed
+first start needs the manual command in MANUAL-STEPS.md §12 "FlareSolverr".
+Navidrome's wait moved into `navidrome.service` itself, so the bounded restart
+moved there too, and is the only one of the four kept. The one module change the
+fork still holds is a longer *arr API wait (300 attempts, 360 s start
+timeout): upstream's 90 attempts run under systemd's 90 s default, which a
+first start that migrates every database can overrun. The exit below has to
+upstream it or carry it here.
+
+*What 7.1 changed for this host (#280).* Web UIs bind to loopback by default,
+so only Prowlarr and SABnzbd set `0.0.0.0`, for the containers that dial them.
+Lidarr's tag writing is off: imports are hardlinks to files that are still
+seeding, and nixflix's default rewrites them in place.
 
 *Watch the merge for new reconcilers.* Most nixflix units delete or reset
 whatever they don't declare, which is how the indexers were lost. The #197
@@ -560,9 +567,9 @@ Settings → Connect (`nixflix.notif`) and Settings → Metadata
 *Bump procedure:* merge `upstream/main` into the fork and keep `galactica/`.
 Never send changes upstream from the fork's `main`, because it carries that
 directory; cut upstream PR branches from `upstream/main`. Let the fork's CI go
-green against 26.05, then move this repo's pinned rev to the merge. Never a
-branch URL: upstream commits most days, and the pin is what stops a routine
-`nix flake update` deploying an unrehearsed module.
+green against the release this flake pins, then move this repo's pinned rev to
+the merge. Never a branch URL: upstream commits most days, and the pin is what
+stops a routine `nix flake update` deploying an unrehearsed module.
 
 *Exit, if the credential becomes the bigger cost:* go back to upstream as the
 input and move the indexer list behind a runtime file (an `indexersFile`-style

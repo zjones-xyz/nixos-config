@@ -36,11 +36,11 @@
   # crashed boot's log entirely — see docs/runbooks/unexpected-reboot.md. Cap
   # growth so persistence doesn't accumulate unbounded: whichever limit hits
   # first wins.
-  services.journald.storage = lib.mkDefault "persistent";
-  services.journald.extraConfig = ''
-    SystemMaxUse=500M
-    MaxRetentionSec=2week
-  '';
+  services.journald.settings.Journal = {
+    Storage = lib.mkDefault "persistent";
+    SystemMaxUse = lib.mkDefault "500M";
+    MaxRetentionSec = lib.mkDefault "2week";
+  };
 
   # ── Kernel panic → auto-reboot ──────────────────────────────────────────────
   # Default kernel.panic=0 means a panicking host hangs at the panic screen
