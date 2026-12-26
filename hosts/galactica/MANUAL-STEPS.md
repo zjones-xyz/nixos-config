@@ -2448,3 +2448,26 @@ the full list of changes).
 14. [ ] **Bazarr:** both instances still download and write subtitles. 26.11
     runs them under tighter sandboxing.
 15. [ ] **UPS (#294):** `upsc -l` still lists the UPS.
+
+## #308 Stable input bump on 26.11 — owner steps around the switch
+
+Rides along with §#280: galactica's first 26.11 switch takes this lock too.
+Three things in it changed after #280's checks were written.
+
+**Before switching**
+
+1. [ ] **Audiobookshelf 2.38 → 3.0.** 3.0 drops the legacy per-user API
+   token, and the web client is a rewrite. If BookBridge holds a legacy token
+   (`READING-STACK.md` §4.5), make an API key first: Audiobookshelf → Settings
+   → Users → API Keys. Snapshot its state dataset beside step 5 of §#280.
+
+**After switching**
+
+2. [ ] **Audiobookshelf:** `systemctl status audiobookshelf` is active and
+   `https://audiobookshelf.read.zjones.dev` loads at the root path. Put the new
+   API key into BookBridge and run a sync. Phone apps signed in before 2.26
+   need a fresh login.
+3. [ ] **Bazarr 1.6.2 → 1.6.3:** the nixflix pin was tested against 1.6.2.
+   Step 14 of §#280 covers it.
+4. [ ] **FlareSolverr** now drives Chromium 159 (was 158): Prowlarr → Indexers
+   → Test on one FlareSolverr-tagged indexer.
