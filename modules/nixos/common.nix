@@ -14,6 +14,11 @@
       # Scheduled optimise (below), not auto-optimise-store: the latter
       # hardlink-dedupes inside every build's critical path.
       auto-optimise-store = false;
+      # Needed for Colmena's distributed-build delegation to pegasus
+      # (colmena.nix's `meta.machinesFile`) - Nix refuses to honor a
+      # `--builders`/machines-file override for a non-trusted user. `z` already
+      # has passwordless sudo and `docker`, both root-equivalent fleet-wide.
+      trusted-users = [ "root" "z" ];
       # Default is 1 MiB per download: a busy host drains it too slowly, the
       # transfer stalls and the cache drops the connection. ×25 connections.
       download-buffer-size = lib.mkDefault (32 * 1024 * 1024);
