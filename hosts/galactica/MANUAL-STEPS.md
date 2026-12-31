@@ -2424,50 +2424,34 @@ the full list of changes).
 5. [ ] **Snapshot the *arr state.** The databases migrate on first start, one
    way. `zfs list /tank/appdata/nixflix` names the dataset; then
    `sudo zfs snapshot -r <dataset>@pre-26.11`.
-6. [ ] **Have a second resolver ready** on the client you are switching from,
+6. [ ] **Audiobookshelf 2.38 → 3.0**, a major upgrade that drops the legacy
+   per-user API token. BookBridge stores a token (`READING-STACK.md` §4.5): if
+   it is the legacy one, make an API key first, under Settings → Users → API
+   Keys. Snapshot its state dataset too, as in step 5.
+7. [ ] **Have a second resolver ready** on the client you are switching from,
    in case AdGuard 1.0 doesn't come up.
 
 **After switching**
 
-7. [ ] Reboot with `unlock-tower` and the BMC console ready. systemd goes
+8. [ ] Reboot with `unlock-tower` and the BMC console ready. systemd goes
    260 → 262 and the kernel changes; root waits at LUKS.
-8. [ ] **AdGuard 1.0:** the web UI loads, `dig @192.168.8.190 example.com`
+9. [ ] **AdGuard 1.0:** the web UI loads, `dig @192.168.8.190 example.com`
    answers, and `systemctl status adguardhome-sync` shows the router replica
    still syncing.
-9. [ ] **nixflix:** `systemctl --failed` is empty and
+10. [ ] **nixflix:** `systemctl --failed` is empty and
    `systemctl list-units '*-ready.target'` shows every app active. Prowlarr
    still lists its indexers and five apps, Chaptarr included.
-10. [ ] **Lidarr → Settings → Metadata:** "Tag Audio Files" is Never and
+11. [ ] **Lidarr → Settings → Metadata:** "Tag Audio Files" is Never and
     "Scrub Existing Tags" is off.
-11. [ ] **Containers:** Test in Chaptarr's and Shelfmark's settings reaches
+12. [ ] **Containers:** Test in Chaptarr's and Shelfmark's settings reaches
     Prowlarr and SABnzbd. The other *arrs now answer only through Traefik, so
     `192.168.8.190:<port>` no longer opens them.
-12. [ ] **ntfy:** use Test on each *arr's ntfy entry under Settings → Connect.
-13. [ ] **VPN:** `systemctl status wg-tunnel protonvpn-healthcheck` is clean and
+13. [ ] **ntfy:** use Test on each *arr's ntfy entry under Settings → Connect.
+14. [ ] **VPN:** `systemctl status wg-tunnel protonvpn-healthcheck` is clean and
     qBittorrent shows a listen port.
-14. [ ] **Bazarr:** both instances still download and write subtitles. 26.11
+15. [ ] **Bazarr:** both instances still download and write subtitles. 26.11
     runs them under tighter sandboxing.
-15. [ ] **UPS (#294):** `upsc -l` still lists the UPS.
-
-## #308 Stable input bump on 26.11 — owner steps around the switch
-
-Rides along with §#280: galactica's first 26.11 switch takes this lock too.
-Three things in it changed after #280's checks were written.
-
-**Before switching**
-
-1. [ ] **Audiobookshelf 2.38 → 3.0.** 3.0 drops the legacy per-user API
-   token, and the web client is a rewrite. If BookBridge holds a legacy token
-   (`READING-STACK.md` §4.5), make an API key first: Audiobookshelf → Settings
-   → Users → API Keys. Snapshot its state dataset beside step 5 of §#280.
-
-**After switching**
-
-2. [ ] **Audiobookshelf:** `systemctl status audiobookshelf` is active and
-   `https://audiobookshelf.read.zjones.dev` loads at the root path. Put the new
-   API key into BookBridge and run a sync. Phone apps signed in before 2.26
-   need a fresh login.
-3. [ ] **Bazarr 1.6.2 → 1.6.3:** the nixflix pin was tested against 1.6.2.
-   Step 14 of §#280 covers it.
-4. [ ] **FlareSolverr** now drives Chromium 159 (was 158): Prowlarr → Indexers
-   → Test on one FlareSolverr-tagged indexer.
+16. [ ] **UPS (#294):** `upsc -l` still lists the UPS.
+17. [ ] **Audiobookshelf:** `https://audiobookshelf.read.zjones.dev` loads and
+    shows the library. Put the new API key into BookBridge if it needed one,
+    then run a sync. Phone apps may need a fresh login.
