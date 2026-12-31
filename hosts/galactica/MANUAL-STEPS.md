@@ -2421,8 +2421,9 @@ the full list of changes).
 4. [ ] **FlareSolverr's start time.** `journalctl -u flaresolverr` around the
    last boot: well under 120s from Starting to Started. If not, see §12
    "FlareSolverr".
-5. [ ] **Snapshot the *arr state.** The databases migrate on first start, one
-   way. `zfs list /tank/appdata/nixflix` names the dataset; then
+5. [ ] **Snapshot the *arr and Navidrome state.** The databases migrate on
+   first start, one way (Navidrome 0.66 converts its timestamps).
+   `zfs list /tank/appdata/nixflix` names the dataset; then
    `sudo zfs snapshot -r <dataset>@pre-26.11`.
 6. [ ] **Audiobookshelf 2.38 → 3.0**, a major upgrade that drops the legacy
    per-user API token. BookBridge stores a token (`READING-STACK.md` §4.5): if
