@@ -166,3 +166,5 @@ generation back does not roll the database back.
 3. [ ] **Jellyfin → Dashboard → Plugins:** Pre-Transcode (a DLL built for 10.11)
    and Intro Skipper both load. If either shows as not supported, disable it
    until it has a 12.x build.
+4. [ ] Run borgmatic again and check it succeeds: it dumps `jellyfin.db` by
+   path.
