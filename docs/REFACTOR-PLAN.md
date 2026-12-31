@@ -14,6 +14,9 @@ W14, and the deployment decisions (6 and 10) moved. W26 was added the same
 day: VM tests for the shared modules, so a behaviour change is exercised
 before a physical host runs it.
 
+Facts re-checked on 2026-12-31 against `main` at `bafc549`, the 26.11 branch
+at `c9a8be1` and the open PRs. The plan itself did not change.
+
 This supersedes the survey in #39 and the checklist in #40: both predate
 `luks-remote-unlock.nix`, the agent modules, the fleet registry (#107) and the
 decision to rebuild the Pis as resolver replicas (`hosts/hopper/DECISIONS.md`
@@ -93,35 +96,54 @@ largest avoidable review cost, so it is out of scope for every item.
 
 ## 2. Open PRs this plan builds on, or retires
 
-Re-checked on 2026-12-25. Every branch below had `main` merged into it on
-2026-12-08 and merges clean against `main` today, so the conflict notes from
-the first draft are gone; the "vs main" column now records state, not
-conflicts.
+Re-checked on 2026-12-31. #280 aside, every open branch below last had `main`
+merged into it on 2026-12-08, and each still merges clean against both `main`
+and the 26.11 branch; the "vs main" column records state, not conflicts.
 
 | PR | What it does | vs `main` | This plan |
 |---|---|---|---|
-| #280 | NixOS 26.11 upgrade: nixpkgs, home-manager and nix-darwin on their 26.11 branches; nixflix 7.1 from the fork's own bump | this plan's base | Lands first of all. Every item below assumes it. |
+| #280 | NixOS 26.11 upgrade: nixpkgs, home-manager and nix-darwin on their 26.11 branches; nixflix 7.1 from the fork's own bump (nixflix-exp#6, still an open draft; the pin is its head) | this plan's base, draft | Lands first of all. Every item below assumes it. |
 | #105 | Shared `homelab.letsencryptEmail` and `letsencryptCaServer` in all four Traefik modules | clean, marked ready for review | Merge first. W6 assumes it. |
-| #107 | Fleet registry Phase 1: `fleet/{hosts,services,lib}.nix`, `modules/nixos/fleet.nix`, generated AdGuard rewrites | clean | Merge first. W7 and W12 build on it. |
-| #232 | Registry follow-ups: plane names `internal`/`private`/`public`, `docs/FLEET-REGISTRY.md` roadmap | stacked on #107, clean | Merge after #107. |
-| #205 | SSH public keys only, boot generation cap | carries #107's branch by merge commits, so it is stacked on #107 in all but name | Land after #107. Unrelated to this plan but touches `common.nix`, so before W4. |
-| #207 | galactica beszel-agent via the socket proxy, proxy off the shared network | clean, but written before #263 replaced the network oneshots with `homelab.dockerNetworks` | Re-check its network wiring against #263, then merge before W10: it adds the `dockerHost` option W10 keeps. |
-| #208 | memory-alpha socket proxy on its own compose network, pinned | clean | Merge before W9, which replaces the compose file it edits. |
-| #209 | `homelab.alerts`: ZED, smartd and failed-unit alerts to ntfy | clean | Merge. W14 uses it instead of `nut.nix`'s own ntfy script. |
+| #107 | Fleet registry Phase 1: `fleet/{hosts,services,lib}.nix`, `modules/nixos/fleet.nix`, generated AdGuard rewrites | clean, draft | Merge first. W7 and W12 build on it. |
+| #232 | Registry follow-ups: plane names `internal`/`private`/`public`, `docs/FLEET-REGISTRY.md` roadmap | stacked on #107, clean, draft | Merge after #107. |
+| #205 | SSH public keys only, boot generation cap | stacked on #107 (its base is now #107's branch), clean, draft | Land after #107. Unrelated to this plan but touches `common.nix`, so before W4. |
+| #207 | galactica beszel-agent via the socket proxy, proxy off the shared network | clean, draft; written before #263, but `main` has been merged in since | Merge before W10: it adds the `dockerHost` option W10 keeps. Its network wiring, read against #263, looks fine: the socket proxy leaves the `proxy` network but stays on its `homelab.dockerNetworks` list, which only keeps the network created. |
+| #208 | memory-alpha socket proxy on its own compose network, pinned | clean, draft | Merge before W9, which replaces the compose file it edits. |
+| #209 | `homelab.alerts`: ZED, smartd and failed-unit alerts to ntfy | clean, draft | Merge. W14 uses it instead of `nut.nix`'s own ntfy script. #293 is a second route to the same alerts (below). |
 | #255 | Review friction: docs-only CI skip, union merges for run books, REST path in `merge-after-review`, branch hook | merged 2026-11-13 | Done. The CI skip and union merges pay back on every PR below. |
 | #257 | `checks/lint`: shellcheck, actionlint, deadnix, statix in CI; ten findings fixed as no-ops | merged 2026-11-13 | Done. It is W17's lint half. |
-| #139 | `nrs`/`nrt`/`drs` through `scripts/nrebuild.sh` with a branch banner | unverified | Decide before W3. W3 generates whatever alias shape #139 settles on. |
+| #139 | `nrs`/`nrt`/`drs` through `scripts/nrebuild.sh` with a branch banner | clean, draft | Decide before W3. W3 generates whatever alias shape #139 settles on. |
 | #248 | pegasus Beszel agent on nixpkgs' native `services.beszel.agent`, reporting to the fleet hub | clean, draft | Merge before W10: it is W10's pegasus half and settles decision 5. |
 | #36 | pegasus Beszel agent via nixpkgs' native `services.beszel.agent` | closed | Superseded by #248. |
 | #84 | Colmena hive | clean | Close. Decision 6 settles on deploy-rs (W25) instead. |
-| #141 | Home Assistant on memory-alpha as a compose-in-systemd container | unverified, large | Lands last: Home Assistant is the final piece of software to migrate, after W9, so it is rebased onto the shared Traefik module and the W8 helper rather than landing on the compose stack (decision 4). Its target host is open again now that majel's Home Assistant role is deferred. |
-| #253 | majel: onboarding plan and decision log, written for the Home Assistant host | docs only | Merge early, with a DECISIONS entry recording that Home Assistant is deferred and majel is the canary (2026-12-25). majel is the canary for this plan, for W24 and for W25. |
-| #129 | Syncthing peers on pegasus and serenity | clean, draft | Rewrites `hosts/pegasus/home.nix`; land or close before W3 and W16 touch that file. #144 (ChatGPT desktop) is closed. |
-| #261 | `nix-check.yml`: the docs-only skip diffs a PR against its merge parent | clean, draft | Merge. A one-hunk fix to #255's detection step. |
+| #141 | Home Assistant on memory-alpha as a compose-in-systemd container | clean, draft, large | Lands last: Home Assistant is the final piece of software to migrate, after W9, so it is rebased onto the shared Traefik module and the W8 helper rather than landing on the compose stack (decision 4). Its target host is open again now that majel's Home Assistant role is deferred. |
+| #253 | majel: onboarding plan and decision log, written for the Home Assistant host | docs only, clean, draft | Merge early. Its DECISIONS §2 now records that Home Assistant is deferred and majel is the canary (2026-12-25). majel is the canary for this plan, for W24 and for W25. |
+| #129 | Syncthing peers on pegasus and serenity | clean, draft | Adds to `hosts/serenity/home.nix` and pegasus's `configuration.nix`; land or close before W3 and W16 touch the first. #144 (ChatGPT desktop) is closed. |
+| #261 | `nix-check.yml`: the docs-only skip diffs a PR against its merge parent | merged 2026-12-25 | Done. A one-hunk fix to #255's detection step. |
 | #39 / #40 | Unification survey and tracking issue | #39 closed; #40 open | Replace #40's checklist with a pointer here, or close it. |
 
-Everything else open on 2026-12-25 is host work that does not overlap this
-plan. Of the host work merged since the first draft, four PRs change items
+Everything else open on 2026-12-31 is host work or a pin bump, and no item
+waits on it. Some of it does touch files an item rewrites:
+
+- #293 (galactica's disk and pool faults to ntfy) covers the same ground as
+  #209 by another route, and the two conflict in `smart.nix`.
+- #265 (Prometheus and Grafana on memory-alpha) reworks the file-provider
+  half of the compose `traefik.nix` that W9 replaces.
+- #297 (post-quantum sops identities and SSH key exchange) edits `common.nix`,
+  as W4 does, and conflicts with #205 there.
+- #288 (`lovelace-exp`) adds a host to `flake.nix` (W4) and gives it the x86
+  canary role this plan gives majel.
+- #304 (pegasus shuts down before the desk UPS runs out) adds NUT to pegasus;
+  see W14.
+- #176, #227, #231, #236 and #237 edit pegasus's `home.nix`, and #236
+  serenity's too (W3, W16). #26, #237 and #254 edit `flake.nix` (W4).
+- #113 edits `scrutiny-collector.nix` (W10); #282 edits `partdb.nix` (W7, W8);
+  #247 and #251 edit `prebuild.nix` (W24).
+
+#303 (pegasus's spare HDD), #307 and #308 (stable input bumps on 26.05 and
+26.11) and #309 (a pegasus GTK fix) touch nothing an item extracts.
+
+Of the host work merged since the first draft, four PRs change items
 below and are folded in where they apply: #263 (Docker networks, W5), #294
 (galactica serves the UPS, W14), #277 (the Opera pin bumped from the
 workflow, W21) and #279 (the Go toolchain on both desktops, W16).
@@ -225,8 +247,8 @@ and memory-alpha `home.nix` reduce to a stateVersion and the module import.
   compared as a second check.
 - Hosts: none.
 - Depends on: W0, a decision on #139 (the alias target changes from
-  `sudo nixos-rebuild` to `nrebuild.sh`), and #129/#144 landed or closed since
-  they rewrite pegasus's `home.nix`.
+  `sudo nixos-rebuild` to `nrebuild.sh`), and #129 landed or closed since it
+  adds to serenity's `home.nix`.
 
 ### W4. Host boilerplate and `mkHost`
 
@@ -321,7 +343,7 @@ This settles `docs/FLEET-REGISTRY.md`'s open decision 1: Phase 2 is galactica
 routes from the registry; Phase 3 is memory-alpha and `jellyfin.internal`
 (W9).
 
-- Files: ten `hosts/galactica/*.nix`, `homepages.nix`, `configuration.nix`,
+- Files: nine `hosts/galactica/*.nix`, `homepages.nix`, `configuration.nix`,
   `dns.nix`, `modules/nixos/traefik.nix`, `fleet/services.nix`,
   `docs/FLEET-REGISTRY.md`.
 - Proof: no-op on galactica via the W0 CI table: same router names, same
@@ -495,7 +517,8 @@ is reached over Tailscale only. `nut.nix` is deleted after W14 salvages it.
 its `configuration.nix` (`netserver`, `usbhid-ups`, `monuser`, listening on
 the LAN, firewall open), and memory-alpha's `nut-client.nix` already points
 at it. The server module this item planned has no second consumer: hopper's
-`nut.nix` is dead config waiting on W13, and nothing else will serve a UPS.
+`nut.nix` is dead config waiting on W13, and #304 (open) gives pegasus NUT in
+standalone mode for the desk UPS, on loopback, so it serves no other host.
 What remains is one shared piece, upsmon's notifications through
 `homelab.alerts` (#209) instead of `nut.nix`'s own curl script, as a small
 notify hook galactica sets and hopper loses with W13.
@@ -532,7 +555,7 @@ profile. GUI apps stay per host for the cask-versus-nixpkgs reason #40
 records.
 
 - Proof: no-op on pegasus and serenity.
-- Depends on: W0; #129/#144 landed or closed first. Independent of
+- Depends on: W0; #129 landed or closed first. Independent of
   everything else.
 
 ### W16a. Shared terminal settings: `modules/home/kitty.nix`
@@ -597,7 +620,7 @@ reviewer never spends a round on it:
 
 Any finding class a reviewer raises twice becomes a check here; a running
 list of past findings is not kept. A formatter (nixfmt, RFC style) is a
-separate decision: 81 of 100 `.nix` files would change, so adopting it is one
+separate decision: 88 of 109 `.nix` files would change, so adopting it is one
 `[all]` reformat commit timed for when the open-PR queue is short, with the
 check applying only to files a PR touches until then (decision 9).
 
@@ -659,7 +682,8 @@ What the private fork hides is which trackers are used, and upstream needs
 today. The fix is a small upstream option, `nixflix.prowlarr.config.indexersFile`
 (nullable path), read at runtime, validated with `jq`, failing closed when
 the file is missing, unreadable, invalid or empty so a decrypt failure cannot
-repeat the #197 wipe. The whole list then becomes one opaque sops value,
+repeat the #197 wipe. Upstream has no such option yet, in 7.2.0 or on its
+`main` (2026-12-31). The whole list then becomes one opaque sops value,
 `nixflix/indexers`, with `restartUnits = [ "prowlarr-indexers.service" ]`
 since a list edit no longer changes the unit's store path.
 
@@ -667,15 +691,22 @@ Three steps, in order, so the module code at the end is exactly what was
 rehearsed: contribute `indexersFile` upstream; do a normal fork bump to an
 upstream commit that contains it and switch galactica on the fork (indexers
 still from Nix, so nothing about them changes; the §10 reconciler check
-covers upstream 4.0.0's loopback-bind default and its new metadata service,
-which must not be mixed into the input swap); then swap the input to
+covers whatever upstream added after 7.1, which must not be mixed into the
+input swap); then swap the input to
 `kiriwalawren/nixflix` at that same commit and move the list into sops. The
-fork stays as the public release canary (26.11 now; the 26.11 branch already
-carries the fork's bump to nixflix 7.1, nixflix-exp#6), since upstream CI
-only runs on unstable: merge upstream into the fork, wait for its CI, pin this repo to
-the upstream commit the merge brought in. Pinning discipline is unchanged.
-Do not build a `mkForce` copy of the reconciler unless upstream refuses the
-option.
+fork stays as the public release canary (26.11 now), since upstream CI only
+runs on unstable: merge upstream into the fork, wait for its CI, pin this
+repo to the upstream commit the merge brought in. Pinning discipline is
+unchanged. Do not build a `mkForce` copy of the reconciler unless upstream
+refuses the option.
+
+Where the 26.11 branch leaves this: it is on nixflix 7.1 through
+nixflix-exp#6, so 4.0.0's loopback-bind default is already dealt with. 7.2.0
+has since added `<app>-importlists` and `<app>-releaseprofiles`, which delete
+what is not declared, and deprecated `nixflix.sonarr-anime`, which galactica
+uses. The fork also still holds one module change besides `galactica/`: a
+longer *arr API wait (300 attempts, 360 s start timeout). §10 says the exit
+has to send it upstream or carry it here.
 
 What it buys: CI without `NIXFLIX_EXP_TOKEN`, no private input for
 galactica (the `nixflix/githubAccessToken` secret and the `nix.conf`
@@ -690,7 +721,8 @@ nothing is deleted or re-synced.
   Workflow bullet); `hosts/galactica/DECISIONS.md` (a §10 successor);
   `hosts/galactica/MANUAL-STEPS.md` §#<PR>; this document's §1.
 - Proof: W0 against the base shows galactica changing only in
-  `prowlarr-indexers` and `nix.conf`, every other host unchanged; CI green
+  `prowlarr-indexers` and `nix.conf` (and in the *arr units, if the longer
+  API wait is not upstream by then), every other host unchanged; CI green
   with the `NIXFLIX_EXP_TOKEN` secret deleted; a session without
   `nixflix-exp` evaluates galactica; after the switch,
   `journalctl -u prowlarr-indexers -b` shows every indexer updated and none
@@ -733,7 +765,7 @@ script is the precedent and the test case: nvfetcher replaces it with a
 `src.webpage` entry over the same CDN listing, or the script stays if the
 generic tool proves clumsier for that one pin.
 
-npins was assessed for the same question and rejected: of the twenty flake
+npins was assessed for the same question and rejected: of the 21 flake
 inputs only two frozen theme sources would fit, it pins source trees and
 ignores GitHub release assets by design, and it would add a second lock file
 and a fetch path outside the sandbox's git+https rewrite.
@@ -762,7 +794,7 @@ the automatic tiers. The push cases: Pi first boots and rebuilds
 deploys from pegasus or serenity.
 
 What it buys, from its README: magic rollback, which reverts the activation
-unless the deployer reconnects within `confirmTimeout` (60 s by default), so
+unless the deployer reconnects within `confirmTimeout` (30 s by default), so
 a change that breaks SSH, Tailscale or the firewall undoes itself;
 `autoRollback` on a failed activation; `remoteBuild` per node, so the Pis'
 aarch64 closures build where the deployer points; `activate.darwin` for
@@ -771,13 +803,13 @@ where sudo wants a hardware key; and `deployChecks`, which validate the
 `deploy` output under `nix flake check`. Nodes point at
 `self.nixosConfigurations.<host>`, so `mkHost` (W4) is unaffected.
 
-Limits: activation is `switch-to-configuration switch`, and the README
-names no boot-only mode, so a deploy meant to take effect at the next reboot
-still uses `nixos-rebuild boot` or comin's `boot` operation, and a
-reboot-and-unlock flow is a separate script change. Magic rollback needs the
-host to reach the deployer back, which from a phone means pegasus or
-serenity. nixpkgs carries deploy-rs as an unstable snapshot
-(`0-unstable-2026-02-02` at last check), so take the flake input for its
+Limits: activation is `switch-to-configuration switch` unless the CLI gets
+`--boot`, which is in 1.0.0 though not in its README. A deploy meant to take
+effect at the next reboot can use that, `nixos-rebuild boot` or comin's
+`boot` operation, but `--boot` skips magic rollback, and a reboot-and-unlock
+flow is a separate script change. Magic rollback needs the deployer to stay
+up and SSH back in to confirm, which from a phone means pegasus or
+serenity. nixpkgs 26.11 carries deploy-rs 1.0.0; take the flake input for its
 `lib` and the binary from `pkgs.deploy-rs` through the usual overlay, which
 avoids rebuilding the Rust crate on every machine.
 
@@ -1000,7 +1032,7 @@ graph TD
   P139["#139 nrebuild.sh aliases"]:::pr
   P141["#141 Home Assistant (last)"]:::pr
   P253["#253 majel joins the fleet"]:::pr
-  P129["#129 pegasus home.nix"]:::pr
+  P129["#129 Syncthing peers"]:::pr
   PiDecision(["Pi resolver rebuild decision<br/>hopper DECISIONS §5"]):::decision
   UpstreamPR(["upstream nixflix indexersFile PR"]):::decision
 
@@ -1029,7 +1061,7 @@ graph TD
   W22["W22 sops key-presence check (deferred)"]:::deferred
   W23["W23 VM tests (deferred)"]:::deferred
   W24["W24 Pull deploy with comin (deferred)"]:::deferred
-  P257["#257 checks/lint"]:::pr
+  P257["#257 checks/lint: merged"]:::done
   W17["W17 Lint + convention checks"]
   W18["W18 Review tiers + delta re-reviews"]
   W19["W19 Run-book slots + runnable checks"]
@@ -1104,8 +1136,8 @@ in parallel sessions.
 
 **Wave 1, mechanical, all no-ops.** W0 first, so every later PR, including the
 open ones, gets its CI table. Then merge #105, #107, #232, #205
-(after #107), #208, #209, #248; re-check and merge #207; decide #139; land
-or close #129. Then in any order W1, W2, W3, W4, W11, W15, W16. Each is one
+(after #107), #207, #208, #209, #248; decide #139; land or close #129.
+Then in any order W1, W2, W3, W4, W11, W15, W16. Each is one
 `[all]` PR proven by W0, switched at leisure since nothing changes on the
 hosts. W17, W19, W21 and W25 go anywhere in this wave, W18 as soon as W0
 has produced its first tables; all five touch no host and pay back on every
