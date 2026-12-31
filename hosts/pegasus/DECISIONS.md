@@ -2013,3 +2013,14 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   upstream's last release was May 2025, so the app lane buys nothing
   (`docs/NIXPKGS-APPS.md`). Move it there only if a newer release lands on
   unstable first.
+- **Cloud Hypervisor dropped from libvirtd rather than permitted** (#307).
+  nixpkgs 26.05 marked `cloud-hypervisor-53.1` insecure (GHSA-v7p5-939x-236r,
+  host file exfiltration through guest-corrupted QCOW2 metadata). Its
+  libvirtd module puts that package on `virtchd`'s PATH whether or not the
+  Cloud Hypervisor driver is used, so pegasus stopped evaluating.
+  `modules/nixos/virt-manager.nix` empties that PATH, which takes the package
+  out of the system closure. *alt:* `permittedInsecurePackages`, which keeps
+  a known-vulnerable VMM installed for a driver nothing here uses.
+  *Cost:* a `ch:///system` libvirt connection can't start guests. Every guest
+  on pegasus is `qemu:///system`. Remove the override once the libvirtd
+  module makes the driver optional or the package is fixed.
