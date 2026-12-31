@@ -74,7 +74,7 @@ let
   # Docker's default for `docker0`, the bridge these containers land on, and
   # `configuration.nix` pins it with `daemon.settings.bip` so this literal is
   # true by construction rather than by luck. ⚠ The two depend on each other:
-  # the namespace needs a route back to it (`accessibleFrom` below) and
+  # the namespace needs a route back to it (`allowedIngress` below) and
   # tinyproxy needs it as an allow-list, so change neither alone.
   dockerBridgeSubnet = "172.17.0.0/16";
 
@@ -436,9 +436,8 @@ in
     };
 
     # Inherit the shared instance's evaluated serviceConfig — nixpkgs'
-    # hardening plus the raised TimeoutStartSec — so the twin tracks both
-    # across bumps instead of drifting, as bazarr.nix's anime twin does. Only
-    # the per-instance keys are restated.
+    # hardening — so the twin tracks it across bumps instead of drifting, as
+    # bazarr.nix's anime twin does. Only the per-instance keys are restated.
     serviceConfig =
       builtins.removeAttrs config.systemd.services.flaresolverr.serviceConfig [
         "ExecStartPost"
@@ -451,9 +450,9 @@ in
         RuntimeDirectory = "flaresolverr-shelfmark";
         WorkingDirectory = "/run/flaresolverr-shelfmark";
 
-        # The same 180s probe the shared instance carries, for the same reason
-        # and with the same TimeoutStartSec pairing — argued once in
-        # nixflix.nix's FlareSolverr block, not re-derived here.
+        # A cold Chromium launch is slow on this CPU. ⚠ TimeoutStartSec must
+        # exceed the probe, which runs inside the start phase.
+        TimeoutStartSec = 240;
         ExecStartPost = pkgs.writeShellScript "wait-for-flaresolverr-shelfmark" ''
           ${pkgs.curl}/bin/curl -sf --retry 180 --retry-delay 1 --retry-all-errors --retry-connrefused \
             --max-time 5 --retry-max-time 180 \
@@ -466,7 +465,7 @@ in
   };
 
   # ── Namespace wiring ──────────────────────────────────────────────────────
-  # `portMappings`, not `openVPNPorts`: the latter opens the port on wg0, the
+  # `portMappings`, not `allowedTCPPorts`: the latter opens the port on wg0, the
   # tunnel side, where no container will ever arrive. This is also what adds
   # the netns INPUT rule — its policy is DROP, so nothing is reachable without
   # it. ⚠ It DNATs on destination port alone; see tinyproxy's `Allow`.
@@ -483,7 +482,7 @@ in
     }
   ];
 
-  # ⚠ Merged with nixflix.nix's LAN entry, not replacing it. `accessibleFrom`
+  # ⚠ Merged with nixflix.nix's LAN entry, not replacing it. `allowedIngress`
   # rather than `allowedEgress` because a reply is ESTABLISHED and already
   # passes the kill switch. (`allowedEgress` does take a CIDR — but
   # 192.168.15.0/24 specifically collides with the connected veth route and
@@ -491,7 +490,7 @@ in
   # today: Docker masquerades the container to the bridge address, so the reply
   # destination is directly connected. It becomes load-bearing the moment
   # masquerading is off.
-  nixflix.vpn.accessibleFrom = [ dockerBridgeSubnet ];
+  nixflix.vpn.allowedIngress = [ dockerBridgeSubnet ];
 
   # ── Ordering: nothing starts before tank is imported ──────────────────────
   # Derived from nixflix's own list rather than naming zfs-mount.service again,
