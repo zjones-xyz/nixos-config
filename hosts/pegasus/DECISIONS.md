@@ -2070,9 +2070,13 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   500M/2-week journal caps in `common.nix` are unchanged.
   *Spinner absent or locked:* every mount and the crypttab entry are `nofail`
   with a 10 s device timeout, so boot never waits. `/var/log` then falls back
-  to the SSD directory underneath. The one wart: `systemd-journal-flush`
-  requires `/var/log`, so that boot's journal stays in RAM and is lost at
-  reboot. A boot-time hole in the logs is the price of not hanging boot.
+  to the SSD directory underneath. Units that require the mount don't start
+  on such a boot. `systemd-journal-flush` is one, so that boot's journal stays
+  in RAM and is lost at reboot. `libvirtd` is another, through
+  `libvirtd-config`'s `LogsDirectory`, so there are no libvirt VMs either (the
+  eval sandbox doesn't use libvirt). That is the price of not hanging boot.
+  *Snapshots:* btrbk covers `@`, so logs on Spinner are no longer in its
+  local snapshots.
   *Not `/var/log` on the Spinner for crash data:* kernel panics land in the
   journal only if the disk is up, as before on the SSD.
   *Steam depot:* read as "where new installs and their download staging
@@ -2085,6 +2089,7 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   *Trade-off:* an HDD is slow for loading big games. Treat Spinner as bulk
   storage for installs that don't need fast loads, not the default for
   everything.
+
 ## Eval sandbox (#305, 2026-12-24)
 
 `modules/nixos/eval-sandbox`, driven by `evalbox`. It runs other people's
