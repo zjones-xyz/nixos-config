@@ -1944,7 +1944,9 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   "set as default" or "always open with" swap Home Manager's link for a
   plain file. The next switch then backs it up under the host's single
   `backupFileExtension`, and fails once a backup by that name already
-  exists. With `force`, the switch overwrites the file instead. Before that,
+  exists. With `force`, the switch overwrites the file instead. That covers
+  both copies Home Manager links, `~/.config` and the older
+  `~/.local/share/applications`. Before that,
   an activation step saves the app's copy and a diff against the declared
   file to `~/.local/state/mimeapps-drift/` and sends a desktop notification.
   The notification is needed because `nrs` only prints the Home Manager
@@ -2082,6 +2084,10 @@ of scope.
   SSH, mosh and slicer ports on every interface, and Docker enables
   forwarding, so "not in `trustedInterfaces`" isn't enough. Don't turn on
   `networking.nftables` for this: it would break Docker's rules.
+  The table covers the whole host, so its rules for the proxy must match the
+  proxy's uid. Accepting "every other uid" first and rejecting the rest also
+  rejects what the kernel sends itself, and took IPv6 neighbour discovery,
+  and so all of the host's IPv6, with it.
 - **`load` sends only the chosen commit and its ancestors.** A plain clone
   carries every branch, and in an eval a later commit may hold the answer.
   `--all-refs` opts out.

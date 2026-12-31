@@ -942,7 +942,7 @@ disk for anything seeding, and slow). Do not "tidy up" by creating
 
 11. [ ] **Bumping nixflix later is a deliberate, two-step move**, not a
    `nix flake update`. Since #197 the input is the `zjones-xyz/nixflix-exp`
-   fork itself, pinned to an exact revision its CI has cleared against 26.05.
+   fork itself, pinned to an exact revision its CI has cleared against 26.11.
    To move it: merge upstream into the fork, let its CI go green, then set the
    fork's merge commit here. `DECISIONS.md` §10 has the procedure. A bare
    branch URL would let a routine update pull an unrehearsed revision into
@@ -955,14 +955,10 @@ folder (`media/anime`), which nixflix treats as a first-class service:
 Prowlarr registers it as its own application and both download clients get a
 matching category, so anime stays separated end to end.
 
-**There is no `radarr-anime`, and adding one is not symmetric.** nixflix ships
-no such module. The generic builder would happily produce one — it defines its
-own systemd unit rather than wrapping nixpkgs' single-instance
-`services.radarr`, so a second instance is architecturally fine — but the
-*name* `sonarr-anime` is enumerated by hand in about fifteen places (Prowlarr's
-application list, the qBittorrent and SABnzbd category maps, Recyclarr's
-profiles, the UID table in `globals.nix`). A `radarr-anime` would run and be
-reachable, and would be wired into none of them without local patches to each.
+**There is no `radarr-anime` here.** nixflix has shipped one since 6.1, but
+upstream already deprecates both `-anime` modules after 7.1 in favour of anime
+folders on the main Sonarr and Radarr, so don't add one. `sonarr-anime` will
+need that migration at a later bump.
 
 So anime films start in the **existing Radarr**, using their own root folder
 (e.g. `media/anime-movies`) and an anime quality profile — the common
@@ -2428,27 +2424,34 @@ the full list of changes).
 5. [ ] **Snapshot the *arr state.** The databases migrate on first start, one
    way. `zfs list /tank/appdata/nixflix` names the dataset; then
    `sudo zfs snapshot -r <dataset>@pre-26.11`.
-6. [ ] **Have a second resolver ready** on the client you are switching from,
+6. [ ] **Audiobookshelf 2.38 → 3.0**, a major upgrade that drops the legacy
+   per-user API token. BookBridge stores a token (`READING-STACK.md` §4.5): if
+   it is the legacy one, make an API key first, under Settings → Users → API
+   Keys. Snapshot its state dataset too, as in step 5.
+7. [ ] **Have a second resolver ready** on the client you are switching from,
    in case AdGuard 1.0 doesn't come up.
 
 **After switching**
 
-7. [ ] Reboot with `unlock-tower` and the BMC console ready. systemd goes
+8. [ ] Reboot with `unlock-tower` and the BMC console ready. systemd goes
    260 → 262 and the kernel changes; root waits at LUKS.
-8. [ ] **AdGuard 1.0:** the web UI loads, `dig @192.168.8.190 example.com`
+9. [ ] **AdGuard 1.0:** the web UI loads, `dig @192.168.8.190 example.com`
    answers, and `systemctl status adguardhome-sync` shows the router replica
    still syncing.
-9. [ ] **nixflix:** `systemctl --failed` is empty and
+10. [ ] **nixflix:** `systemctl --failed` is empty and
    `systemctl list-units '*-ready.target'` shows every app active. Prowlarr
    still lists its indexers and five apps, Chaptarr included.
-10. [ ] **Lidarr → Settings → Metadata:** "Tag Audio Files" is Never and
+11. [ ] **Lidarr → Settings → Metadata:** "Tag Audio Files" is Never and
     "Scrub Existing Tags" is off.
-11. [ ] **Containers:** Test in Chaptarr's and Shelfmark's settings reaches
+12. [ ] **Containers:** Test in Chaptarr's and Shelfmark's settings reaches
     Prowlarr and SABnzbd. The other *arrs now answer only through Traefik, so
     `192.168.8.190:<port>` no longer opens them.
-12. [ ] **ntfy:** use Test on each *arr's ntfy entry under Settings → Connect.
-13. [ ] **VPN:** `systemctl status wg-tunnel protonvpn-healthcheck` is clean and
+13. [ ] **ntfy:** use Test on each *arr's ntfy entry under Settings → Connect.
+14. [ ] **VPN:** `systemctl status wg-tunnel protonvpn-healthcheck` is clean and
     qBittorrent shows a listen port.
-14. [ ] **Bazarr:** both instances still download and write subtitles. 26.11
+15. [ ] **Bazarr:** both instances still download and write subtitles. 26.11
     runs them under tighter sandboxing.
-15. [ ] **UPS (#294):** `upsc -l` still lists the UPS.
+16. [ ] **UPS (#294):** `upsc -l` still lists the UPS.
+17. [ ] **Audiobookshelf:** `https://audiobookshelf.read.zjones.dev` loads and
+    shows the library. Put the new API key into BookBridge if it needed one,
+    then run a sync. Phone apps may need a fresh login.
