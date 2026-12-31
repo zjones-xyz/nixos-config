@@ -226,14 +226,14 @@ else.**
 
 | ID | Device | Size | Full serial | Notes |
 |---|---|---|---|---|
-| `s-3296` (provisional) | **Patriot P210** `P210S512G25`, DRAM-less | 512 GB | `*3296` | New, 2026-12-05. Earmarked for galactica to replace `s-768C` in `tank`'s special vdev. ⚠ Confirm the serial before printing a caddy label (below) |
+| `s-0057` | **Patriot P210** `P210S512G25`, DRAM-less | 512 GB | `*0057` | New, 2026-12-05. In galactica since 2026-12-22, on the LSI, to replace `s-768C` in `tank`'s special vdev (galactica `MANUAL-STEPS.md` §#294). Label barcode `*3296` differs from the reported serial (below) |
 
-⚠ **The P210's label serial may not be what the drive reports.** The label
-carries the barcode number (`*3296`) and a second code, `9SE00098`. P210s
-report their own serials in other forms (`P210…`, and some report a placeholder
-`AA000…`). Read `smartctl -i` on a bare SATA port, not through a USB dock. If it
-differs, the ID follows the reported serial, which is what `by-id` and
-`zpool status` show.
+⚠ **The P210's label serial is not what the drive reports.** The label
+carries a barcode number (`*3296`) and a second code, `9SE00098`; the drive
+reports `P210…0057`. The ID follows the reported serial, since that is what
+`by-id` and `zpool status` show, so it is `s-0057`. Other P210s may report a
+placeholder (`AA000…`): read `smartctl -i` or `by-id` on SATA or SAS, not
+through a USB dock.
 
 ### M.2 cards
 

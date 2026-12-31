@@ -101,13 +101,23 @@
     };
 
     # nixflix (galactica) — the *arr stack, from the private nixflix-exp fork:
-    # upstream merged in, CI-proven on 26.05, plus galactica's private indexer
+    # upstream merged in, CI-proven on 26.11, plus galactica's private indexer
     # list. Pinned to an exact rev, never a branch. ⚠ Private: fetching needs
     # a token (CI's NIXFLIX_EXP_TOKEN; on galactica a sops nix.conf include),
     # hence github: rather than git+https. DECISIONS.md §10.
     nixflix = {
-      url = "github:zjones-xyz/nixflix-exp/9c6c80d2a2cd368ce4c0e6d69946be0e59f9fd02";
+      url = "github:zjones-xyz/nixflix-exp/b4ec849d7ae5e1d8986e07e3e1c1cbb1f371ea7f";
       inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    # microvm.nix (pegasus) — only its guest module and VM runner, for the
+    # eval sandbox (modules/nixos/eval-sandbox); its host module is unused.
+    # `spectrum` only feeds a graphics variant we never build, and its server
+    # isn't reachable from CI-like sandboxes, so point it at nixpkgs.
+    microvm = {
+      url = "git+https://github.com/microvm-nix/microvm.nix.git";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.spectrum.follows = "nixpkgs";
     };
 
     # HushMic (pegasus) — noise-suppressing PipeWire virtual mic. Not in

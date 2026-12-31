@@ -9,6 +9,7 @@
 # name below is the capitalised "Serenity".)
 {
   imports = [
+    ../../modules/darwin/evalbox.nix
     ../../modules/darwin/homebrew.nix
     ../../modules/darwin/nfs-mounts.nix
     ../../modules/darwin/slicer-certs.nix

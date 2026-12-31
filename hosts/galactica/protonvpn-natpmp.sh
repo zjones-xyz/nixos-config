@@ -24,7 +24,7 @@ published=""
 CHAIN=natpmp
 
 # vpn-confinement leaves the namespace at `-P INPUT DROP` and opens nothing on
-# the tunnel interface — its openVPNPorts hook is the only one that would, and
+# the tunnel interface — its allowedTCPPorts hook is the only one that would, and
 # it takes a static port this provider never gives. A lease alone therefore
 # gets a peer as far as wg0 and no further: trackers report the client as
 # unconnectable while downloads still work, because those ride the
