@@ -82,11 +82,19 @@ stay consistent. This file documents the repo's structure and patterns.
 
 ## Secrets (sops-nix)
 
-- The host's SSH ed25519 key is its age identity
-  (`sops.age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ]`).
-- After a host's first boot: `ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub`,
+- Every age key is post-quantum (ML-KEM-768 + X25519, `age1pq1…`). A host's
+  is generated on first activation at `/var/lib/sops-nix/key.txt` by
+  `modules/nixos/sops-age-pq.nix` (via `common.nix`); admin keys come from
+  `age-keygen -pq`. Never add a classical `age1…` recipient: sops wraps the
+  data key once per recipient, so one classical recipient makes the file
+  classically breakable.
+- After a host's first boot: `sudo age-keygen -y /var/lib/sops-nix/key.txt`,
   put the pubkey in `.sops.yaml`, add the host to its creation rule, then
   `sops updatekeys secrets/<host>.yaml`.
+- Removing a recipient takes `sops updatekeys` **and then** `sops rotate -i`:
+  updatekeys keeps the old data key, and the repo is public.
+- ⚠ Until `docs/PQ-MIGRATION.md` phase 2 lands, `.sops.yaml` still lists the
+  old classical keys and hosts still also decrypt with their SSH-derived key.
 - Never commit `keys/`, `*.qcow2`, plaintext secrets, or SSH host private keys.
 
 ## TLS / Let's Encrypt

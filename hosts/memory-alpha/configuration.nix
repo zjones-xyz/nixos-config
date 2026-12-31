@@ -114,9 +114,8 @@ in
   boot.initrd.systemd.network.links = ethLinks;
 
   # ── sops-nix ──────────────────────────────────────────────────────────────
-  # Uses the host's SSH ed25519 key as the age identity.
-  # Get the age pubkey with:  ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub
-  # Add that pubkey to .sops.yaml as a key for this machine.
+  # Identity: the PQ key from modules/nixos/sops-age-pq.nix. The SSH-derived
+  # key below stays only until docs/PQ-MIGRATION.md phase 2.
   sops = {
     defaultSopsFile = ../../secrets/memory-alpha.yaml;
     age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];

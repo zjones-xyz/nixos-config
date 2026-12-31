@@ -6,6 +6,7 @@
     ./letsencrypt.nix
     ./motd.nix
     ./smart.nix
+    ./sops-age-pq.nix
   ];
 
   nix = {
@@ -139,16 +140,16 @@
 
     dnsutils
 
-    # Edit this host's own secrets/<host>.yaml using its SSH host key as the age
-    # identity: `sops-hostkey secrets/galactica.yaml`. The key is root-only, so
-    # plain `sops` never finds it.
+    # Edit this host's own secrets/<host>.yaml with its own root-only identities
+    # (the PQ key, plus the SSH-derived one until docs/PQ-MIGRATION.md phase 2;
+    # sops loads both): `sops-hostkey secrets/galactica.yaml`.
     #
     # ⚠ Not sops's own SOPS_AGE_SSH_PRIVATE_KEY_FILE — that path derives no
     # usable identity from an ed25519 key on this sops build. Convert it
     # ourselves, as sops-nix does at boot. The trailing `sops-hostkey` is
     # argv[0]; without it `bash -c` swallows the first argument.
     (writeShellScriptBin "sops-hostkey" ''
-      exec sudo env EDITOR="$EDITOR" ${bash}/bin/bash -c \
+      exec sudo env EDITOR="$EDITOR" SOPS_AGE_KEY_FILE=${config.sops.age.keyFile} ${bash}/bin/bash -c \
         'SOPS_AGE_KEY=$(${ssh-to-age}/bin/ssh-to-age -private-key < /etc/ssh/ssh_host_ed25519_key) exec ${sops}/bin/sops "$@"' \
         sops-hostkey "$@"
     '')
@@ -159,7 +160,24 @@
     settings = {
       PasswordAuthentication = false;
       PermitRootLogin = "no";
+      # ── Post-quantum key exchange only ──────────────────────────────────────
+      # No classical fallback, so a recorded session can't be decrypted later.
+      # The initrd unlock sshd copies this list: it guards the LUKS passphrase
+      # too. The @openssh.com name keeps OpenSSH 8.5–9.8 clients (macOS)
+      # working. docs/PQ-MIGRATION.md.
+      KexAlgorithms = [
+        "mlkem768x25519-sha256"
+        "sntrup761x25519-sha512"
+        "sntrup761x25519-sha512@openssh.com"
+      ];
     };
+    # NixOS's two defaults plus the hybrid ML-DSA-44 + Ed25519 key (on by
+    # default since OpenSSH 10.6). Clients learn it through UpdateHostKeys.
+    hostKeys = [
+      { type = "rsa"; bits = 4096; path = "/etc/ssh/ssh_host_rsa_key"; }
+      { type = "ed25519"; path = "/etc/ssh/ssh_host_ed25519_key"; }
+      { type = "mldsa44-ed25519"; path = "/etc/ssh/ssh_host_mldsa44_ed25519_key"; }
+    ];
   };
 
   networking.firewall.enable = true;
