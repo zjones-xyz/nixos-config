@@ -456,17 +456,17 @@
         "vpn-confinement": "vpn-confinement"
       },
       "locked": {
-        "lastModified": 1798146826,
-        "narHash": "sha256-4tI5KKd8Ckcv5MCYRD0/BTm/+H68f7tunPTW1H/CftA=",
+        "lastModified": 1798705171,
+        "narHash": "sha256-jgtcEJiyNSP0vbbRhOKtnhaE2Pud9Qlj9qlJgDsOm60=",
         "owner": "zjones-xyz",
         "repo": "nixflix-exp",
-        "rev": "b4ec849d7ae5e1d8986e07e3e1c1cbb1f371ea7f",
+        "rev": "b14b3682bea9794f9f7eb95aee8b6725a1158d66",
         "type": "github"
       },
       "original": {
         "owner": "zjones-xyz",
         "repo": "nixflix-exp",
-        "rev": "b4ec849d7ae5e1d8986e07e3e1c1cbb1f371ea7f",
+        "rev": "b14b3682bea9794f9f7eb95aee8b6725a1158d66",
         "type": "github"
       }
     },

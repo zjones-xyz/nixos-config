@@ -106,7 +106,7 @@
     # a token (CI's NIXFLIX_EXP_TOKEN; on galactica a sops nix.conf include),
     # hence github: rather than git+https. DECISIONS.md §10.
     nixflix = {
-      url = "github:zjones-xyz/nixflix-exp/b4ec849d7ae5e1d8986e07e3e1c1cbb1f371ea7f";
+      url = "github:zjones-xyz/nixflix-exp/b14b3682bea9794f9f7eb95aee8b6725a1158d66";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
