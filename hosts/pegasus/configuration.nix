@@ -137,6 +137,26 @@
     1900
   ];
 
+  # ── Syncthing ───────────────────────────────────────────────────────────────
+  # Peer of galactica's instance (hosts/galactica/syncthing.nix), reachable
+  # there at syncthing.peacock-koi.ts.net (tsdproxy) or syncthing.zjones.dev
+  # (Traefik) for its GUI — the two sync directly once paired. Runs as z, not
+  # the module's default dedicated user, so it can read/write inside z's own
+  # home directory. GUI stays loopback-only: nothing here proxies it out, and
+  # device/folder pairing happens by hand in the GUI (MANUAL-STEPS.md §17 on
+  # galactica) — there's no ID to declare before each instance has generated
+  # one for itself.
+  services.syncthing = {
+    enable = true;
+    user = "z";
+    group = "users";
+    dataDir = "/home/z";
+    guiAddress = "127.0.0.1:8384";
+    openDefaultPorts = true; # 22000 tcp/udp (sync) + 21027 udp (LAN discovery)
+    overrideDevices = false; # pairing happens by hand in the GUI, not here
+    overrideFolders = false; # ditto for which folders are shared
+  };
+
   # ── mosh ────────────────────────────────────────────────────────────────────
   # openFirewall defaults to true (opens UDP 60000-61000) — left at that default
   # rather than scoped to tailscale0 only, so a mosh session survives being
