@@ -441,9 +441,9 @@ in
   environment.systemPackages = [ pkgs.libnatpmp ];
 
   # ── ProtonVPN tunnel health check ─────────────────────────────────────────
-  # wg.service only builds the namespace and wg-tunnel.service is a oneshot, so
-  # an outage is silent: the namespace black-holes qBittorrent's packets and
-  # nothing fails.
+  # wg.service only builds the namespace and wg-tunnel.service stays active
+  # whether or not the peer answers, so an outage is silent: the namespace
+  # black-holes qBittorrent's packets and nothing fails.
   # ⚠ Handshake age, not reachability, is the signal — Proton's gateway may
   # ignore ICMP, so the ping exists only to provoke a rekey and its exit
   # status is deliberately ignored.
