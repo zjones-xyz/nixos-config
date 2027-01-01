@@ -999,6 +999,18 @@ streaming now and defer the acquisition question, set
 `settings.MusicFolder` pointing at the staging path — it does not need Lidarr
 to work.
 
+### Setup jobs that failed at boot
+
+`prowlarr-indexers` and the `*-notifications` units wait up to 2 minutes for
+DNS and for ntfy on memory-alpha (`nixflix-boot-waits.nix`). If memory-alpha
+was down for longer, they fail while the apps themselves run fine. Once it is
+up, re-run whatever `systemctl --failed` lists, then the ready targets:
+
+```
+sudo systemctl restart lidarr-notifications prowlarr-indexers   # as listed
+sudo systemctl start {sonarr,sonarr-anime,radarr,lidarr,prowlarr}-ready.target
+```
+
 ### FlareSolverr
 
 Its startup includes a cold Chromium launch, measured at 43s on a *modern*
