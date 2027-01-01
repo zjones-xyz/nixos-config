@@ -34,6 +34,9 @@ releases ourselves, one step behind a package that is already behind.
 depends on the container beyond `bambuddy.nix`. The data directory, ipvlan and
 virtual-printer addresses would carry over.
 
+Checked 2026-12-31: 26.11 carries `pkgs.bambuddy` (1.3.1) but still no module,
+so the container stays.
+
 ### Obico ML API
 
 - Nothing exists in nixpkgs, NUR or upstream.
