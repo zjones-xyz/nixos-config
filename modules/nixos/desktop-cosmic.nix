@@ -15,4 +15,10 @@
   # ~/.config/cosmic/), and VRR/HDR — the reason gamescopeSession was chosen
   # in modules/nixos/gaming.nix — still hasn't landed.
   services.desktopManager.cosmic.enable = true;
+
+  # The COSMIC module turns this on by default. It would renice every process
+  # on the host, in any session: compilers to idle, over nix-daemon's batch
+  # policy (performance.nix) and against ananicy. pegasus DECISIONS.md,
+  # "nix-daemon builds run at batch priority".
+  services.system76-scheduler.enable = false;
 }

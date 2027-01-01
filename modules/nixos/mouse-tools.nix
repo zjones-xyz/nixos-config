@@ -3,13 +3,11 @@
 {
   # ── Mouse configuration tooling ──────────────────────────────────────────────
   # Solaar: Logitech Unifying/Bolt/Lightspeed receiver ecosystem (MX Master,
-  # MX Keys, etc.) — battery level, DPI, button remapping. enableGraphical
-  # pulls in pkgs.solaar itself; the module also wires up logitech-udev-rules
-  # for non-root access (see nixos/modules/hardware/logitech.nix).
-  hardware.logitech.wireless = {
-    enable = true;
-    enableGraphical = true;
-  };
+  # MX Keys, etc.) — battery level, DPI, button remapping. programs.solaar
+  # pulls in pkgs.solaar itself; the wireless module wires up
+  # logitech-udev-rules for non-root access (nixos/modules/hardware/logitech.nix).
+  hardware.logitech.wireless.enable = true;
+  programs.solaar.enable = true;
 
   # Piper: GTK frontend for ratbagd (libratbag), the generic Linux gaming-mouse
   # config daemon — DPI/buttons/RGB/polling rate across many vendors

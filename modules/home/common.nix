@@ -26,7 +26,7 @@
     # the split.
     openssl
 
-    # herdr (terminal agent multiplexer) isn't in 26.05 — nixpkgs-apps only.
+    # herdr (terminal agent multiplexer) — from nixpkgs-apps (docs/NIXPKGS-APPS.md).
     pkgsApps.herdr
   ];
 
