@@ -24,5 +24,6 @@
   # The Steam library lives on the dedicated @games BTRFS subvolume (mounted at
   # /games — see hosts/pegasus/hardware-configuration.nix and disko.nix) so it
   # survives reinstalls. Point Steam at /games on first launch — see
-  # hosts/pegasus/MANUAL-STEPS.md.
+  # hosts/pegasus/MANUAL-STEPS.md. pegasus also has a second library on the
+  # Spinner HDD (hosts/pegasus/spinner.nix); Steam lists it by hand.
 }

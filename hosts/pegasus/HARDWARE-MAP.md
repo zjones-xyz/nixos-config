@@ -34,7 +34,7 @@ Dates are UTC.
 | `m2-0257` | **PNY CS3250 2TB SSD** | 2 TB | `*0257` | **Root** | `nvme0n1` | LUKS → btrfs | **yes** |
 | `h-XDAS` | **Toshiba DT01ACA300** | 3 TB | `*XDAS` | unassigned (parachute role never used — see §1a) | `sdb` | btrfs + exfat, **both empty** | **no** |
 | `s-636E` | **Samsung SSD 860 QVO 1TB** | 1 TB | `*636E` | **Windows** | `sda` | ntfs (+ESP) | **no** |
-| `h-P2NJ` | **WDC WD10EZEX-08WN4A0** | 1 TB | `WD-*P2NJ` | data — "Spinner" | `sdc` | ntfs | **no** |
+| `h-P2NJ` | **WDC WD10EZEX-08WN4A0** | 1 TB | `WD-*P2NJ` | logs + Steam depot — "Spinner" | `sdb`/`sdc` | LUKS → btrfs | **yes** |
 
 `sdd` is **not a disk** and is deliberately absent from this table — see below.
 
@@ -153,12 +153,15 @@ nobody has booted it to confirm.⟩
 once the SLC cache is exhausted — worth knowing before it is ever considered for
 a storage role.
 
-**`h-P2NJ`** is a single 931.5 GB NTFS volume auto-mounted as "Spinner", plus a
-Microsoft reserved partition and no ESP — a data disk, not a bootable one.
-⟨Contents unrecorded.⟩ It is a **WD Blue WD10EZEX**, CMR by the same
-model-lookup method as above. Note `docs/DISK-DRAWER.md` holds `h-NYXN`, a
-WD10EZEX of a *different* revision (`-00BN5A0` against this one's `-08WN4A0`);
-they are separate drives and the suffixes do not collide.
+**`h-P2NJ`** ("Spinner") was a Windows game disk until 2026-08-31, when it was
+wiped to whole-disk LUKS2 (no partition table) → btrfs, label `spinner`
+(LUKS UUID `c0396944-…`). It now holds the `@logs` subvolume mounted at
+`/var/log` and `@steam` at `/mnt/spinner/steam`, unlocked at boot by a keyfile
+on the root (`hosts/pegasus/spinner.nix`; `DECISIONS.md` "Spinner"). It is a
+**WD Blue WD10EZEX**, CMR by the same model-lookup method as above. Note
+`docs/DISK-DRAWER.md` holds `h-NYXN`, a WD10EZEX of a *different* revision
+(`-00BN5A0` against this one's `-08WN4A0`); they are separate drives and the
+suffixes do not collide.
 
 ### Not a disk, but on the bus
 
@@ -205,13 +208,14 @@ minutes to walk over before it reboots.
 
 ## 2. Encryption
 
-**Only the root NVMe is encrypted.** `m2-0257` carries a 1 GB vfat ESP and a LUKS2
+**The root NVMe and Spinner (`h-P2NJ`) are encrypted.** `m2-0257` carries a 1 GB vfat ESP and a LUKS2
 container holding btrfs subvolumes `@`, `@home`, `@nix`, `@snapshots`, `@games`
 (`hardware-configuration.nix`; LUKS UUID `be8611f1-…`, ESP `FCCA-8FEB`).
 `allowDiscards` is on, matching `disko.nix`, so `fstrim` passes through.
 
-**Everything else is plaintext** — both NTFS volumes, the exfat partition on `sdb`
-and the btrfs on `sdb1`. For the Windows and data disks that is expected and
+Spinner is LUKS2 → btrfs, unlocked after root by a keyfile in `/etc/secrets`.
+**Everything else is plaintext** — the Windows NTFS volumes, the exfat partition
+on `h-XDAS` and its btrfs. For the Windows and data disks that is expected and
 outside this fleet's control. For `h-XDAS` it is a live problem the moment it
 takes the parachute role; see §1.
 
