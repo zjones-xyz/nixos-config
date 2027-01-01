@@ -52,7 +52,7 @@
   # doesn't otherwise pull in, while the NixOS module just installs packages
   # + a systemd --user service directly — no extra option surface needed.
   # Quickshell itself (the QML shell engine DMS is built on) is already in
-  # nixpkgs 26.05 at 0.3.0, meeting DMS's stated "at least 0.3.0" minimum, so
+  # nixpkgs 26.11 at 0.3.2, meeting DMS's stated "at least 0.3.0" minimum, so
   # no separate quickshell flake input was needed — see flake.nix.
   programs.dank-material-shell = {
     enable = true;
