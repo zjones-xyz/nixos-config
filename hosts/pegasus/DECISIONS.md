@@ -1949,10 +1949,12 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   NVIDIA-on-bare-metal path was covered only by tests upstream, so pegasus is
   among its first real runs. Its model breakdowns are estimates.
   *Packaging:* not in nixpkgs. The `gputaskman` input is the upstream
-  author's own flake, following `nixpkgs-apps`. It has to: 26.05's `textual`
-  (8.2.6) and `nvidia-ml-py` (13.595.45) are below its minimums (8.2.8,
-  13.615.71), and the lane carries both exactly. Bumped by `update-apps.yml`
-  with the other app inputs.
+  author's own flake, following `nixpkgs`. It first followed `nixpkgs-apps`,
+  because 26.05's `textual` (8.2.6) and `nvidia-ml-py` (13.595.45) were below
+  its minimums (8.2.8, 13.615.71). 26.11 (#280) ships both exactly, so it moved
+  back before merging, per `docs/NIXPKGS-APPS.md`'s "leave once the release
+  catches up". Its own rev is bumped by `update-apps.yml` with the other app
+  inputs; its dependencies move with the release.
   *System package, not `home.packages`:* the NixOS ollama service runs as its
   own user, and gputaskman reads other users' processes (`/proc/<pid>/maps`,
   Ollama's model store) only as root. So the model breakdown needs
@@ -1960,17 +1962,17 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   PATH, the same reason `pciutils` is a system package. Run as `z` it still
   shows device totals and z's own processes, but not the ollama runner.
   *`--skip-dependency-check`:* upstream's `pyproject.toml` caps `uv_build`
-  below 0.10, and its flake's `postPatch` relaxes that only to below 0.13. The
-  lane has 0.13.4, and nixpkgs' pypa build hook enforces build-system bounds,
+  below 0.10, and its flake's `postPatch` relaxes that only to below 0.13.
+  26.11 has 0.13.4, and nixpkgs' pypa build hook enforces build-system bounds,
   so the wheel build would refuse. Skipping pypa's build-system check undoes
   the cap without a version string that goes stale on the next bump. Runtime
   deps are still checked by nixpkgs' runtime-deps hook. Drop the override once
-  upstream's cap admits the lane's `uv_build`.
-  *Cost:* the package is never on cache.nixos.org, so a bump of either input
-  rebuilds it locally: a small Python build plus upstream's unit tests.
-  *Alt rejected:* not following any nixpkgs, so upstream's own lock is used.
-  That adds a third nixpkgs to the closure for one TUI, against the policy's
-  "one input, not a pin per app".
+  upstream's cap admits nixpkgs' `uv_build`.
+  *Cost:* the package is never on cache.nixos.org, so a bump of the input or
+  of `nixpkgs` rebuilds it locally: a small Python build plus upstream's unit
+  tests.
+  *Alt rejected:* not following any nixpkgs, so upstream's own lock (unstable)
+  is used. That adds another nixpkgs to the closure for one TUI.
 
 - **`mimeapps.list` is forced, and drift is saved, 2026-11-04.** Apps that
   "set as default" or "always open with" swap Home Manager's link for a

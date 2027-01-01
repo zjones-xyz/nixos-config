@@ -216,7 +216,7 @@
     "gputaskman": {
       "inputs": {
         "nixpkgs": [
-          "nixpkgs-apps"
+          "nixpkgs"
         ]
       },
       "locked": {

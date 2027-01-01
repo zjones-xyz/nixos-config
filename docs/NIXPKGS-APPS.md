@@ -35,19 +35,15 @@ missing argument.
 **System level (pegasus only).** `modules/nixos/hushmic.nix` reads
 `self.inputs.nixpkgs-apps.legacyPackages` directly, and the `hushmic-nix`
 input follows `nixpkgs-apps`. So a bump also rebuilds a NixOS-level package
-on pegasus, not only its Home Manager profile. This is one of three
-exceptions to the policy above. HushMic is still an app, but its package
-reaches the host outside Home Manager, as a system package, and runs as a
-systemd user service defined in this repo. It takes no modules from the lane.
+on pegasus, not only its Home Manager profile. This is one of two exceptions
+to the policy above. HushMic is still an app, but its package reaches the host
+outside Home Manager, as a system package, and runs as a systemd user
+service defined in this repo. It takes no modules from the lane.
 
-The second is `modules/nixos/eval-sandbox`, which puts the lane's opencode and
+The other is `modules/nixos/eval-sandbox`, which puts the lane's opencode and
 herdr inside the eval VMs' image, read the same way. The VM's kernel, services
 and modules all come from `nixpkgs`. A bump builds a new image, but existing
 tasks keep the versions they were created with until `evalbox upgrade`.
-
-The third is gputaskman: its `gputaskman` input follows `nixpkgs-apps` too,
-and `hosts/pegasus/configuration.nix` installs it as a system package so
-`sudo gputaskman` resolves (sudo doesn't see the Home Manager profile).
 
 ## Who uses it
 
@@ -60,7 +56,6 @@ and `hosts/pegasus/configuration.nix` installs it as a system package so
 | pegasus (`hermes-agent` flake, on its own pin `nixpkgs-hermes`) | Hermes Agent: held back, its patchelf patch needs 0.19.2 and unstable reverted to 0.15.2 (#242) | 2026-10-24, pinned 2026-11-08 |
 | pegasus (`modules/nixos/hushmic.nix`) | HushMic | 2026-10-14 |
 | pegasus (`modules/nixos/eval-sandbox`), inside the VMs | opencode, herdr | 2026-12-24, #305 |
-| pegasus (`gputaskman` flake, following the lane; system package) | gputaskman | 2026-11-09 |
 
 On pegasus, "slicers" includes open-bamboo-networking (OrcaSlicer's network
 plugin, `pkgsApps.callPackage`) and "chat apps" includes zoom-us. The

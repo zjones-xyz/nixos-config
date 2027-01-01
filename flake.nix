@@ -149,10 +149,11 @@
 
     # gputaskman (pegasus) — per-process GPU monitor that also splits an
     # Ollama model's VRAM into weights / KV cache / compute. Not in nixpkgs;
-    # upstream's own flake, on the lane like kimi-cli. hosts/pegasus/DECISIONS.md.
+    # upstream's own flake, on the release: 26.11 meets its deps.
+    # hosts/pegasus/DECISIONS.md.
     gputaskman = {
       url = "git+https://github.com/shanselman/gputaskman.git";
-      inputs.nixpkgs.follows = "nixpkgs-apps";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
 
     # Apps that should move faster than the 26.11 system — deliberately NOT

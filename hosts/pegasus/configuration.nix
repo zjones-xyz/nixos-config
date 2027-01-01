@@ -1,7 +1,7 @@
 { config, pkgs, lib, self, ... }:
 
 let
-  # Upstream caps uv_build below the lane's; skipping pypa's build-system
+  # Upstream caps uv_build below nixpkgs'; skipping pypa's build-system
   # check undoes that, while runtime deps stay checked. DECISIONS.md.
   gputaskman = self.inputs.gputaskman.packages.${pkgs.stdenv.hostPlatform.system}.default.overridePythonAttrs (old: {
     pypaBuildFlags = (old.pypaBuildFlags or [ ]) ++ [ "--skip-dependency-check" ];
