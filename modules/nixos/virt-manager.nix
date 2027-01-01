@@ -17,7 +17,7 @@
   virtualisation.spiceUSBRedirection.enable = false;
 
   # nixpkgs' libvirtd module puts pkgs.cloud-hypervisor on virtchd's PATH
-  # unconditionally, and 26.05 now marks it insecure, which fails eval. Guests
+  # unconditionally, and has marked it insecure before, which fails eval. Guests
   # here are QEMU-only, so drop it rather than permit it. DECISIONS.md.
   systemd.services.virtchd.path = lib.mkForce [ ];
 
