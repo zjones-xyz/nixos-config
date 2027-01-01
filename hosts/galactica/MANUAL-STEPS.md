@@ -2414,7 +2414,7 @@ the full list of changes).
 
 **Before switching**
 
-1. [ ] **Merge nixflix-exp#6** as a merge commit, with `[skip ci]` in its
+1. [x] **Merge nixflix-exp#6** as a merge commit, with `[skip ci]` in its
    message. The pin is that PR's head, so nothing here moves.
 2. [ ] **Lidarr's naming.** Settings → Media Management: compare the track
    formats and "Rename Tracks" with nixflix's defaults, which now replace them
@@ -2448,7 +2448,7 @@ the full list of changes).
 
 **After switching**
 
-8. [ ] Reboot with `unlock-tower` and the BMC console ready. systemd goes
+8. [x] Reboot with `unlock-tower` and the BMC console ready. systemd goes
    260 → 262 and the kernel changes; root waits at LUKS.
 9. [ ] **AdGuard 1.0:** the web UI loads, `dig @192.168.8.190 example.com`
    answers, and `systemctl status adguardhome-sync` shows the router replica
@@ -2467,7 +2467,7 @@ the full list of changes).
     qBittorrent shows a listen port.
 15. [ ] **Bazarr:** both instances still download and write subtitles. 26.11
     runs them under tighter sandboxing.
-16. [ ] **UPS (#294):** `upsc -l` still lists the UPS.
+16. [x] **UPS (#294):** `upsc -l` still lists the UPS.
 17. [ ] **Audiobookshelf:** `https://audiobookshelf.read.zjones.dev` loads and
     shows the library. Put the new API key into BookBridge if it needed one,
     then run a sync. Phone apps may need a fresh login.

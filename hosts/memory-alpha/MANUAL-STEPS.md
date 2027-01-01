@@ -161,7 +161,7 @@ generation back does not roll the database back.
 
 1. [ ] **Before switching:** `sudo systemctl start borgmatic` and check the run
    finished. `/var/lib/jellyfin` is in it.
-2. [ ] Switch, then reboot at the console or with `unlock-memory-alpha` ready.
+2. [x] Switch, then reboot at the console or with `unlock-memory-alpha` ready.
    systemd goes 260 → 262 and the kernel changes; root waits at LUKS.
 3. [ ] **Jellyfin → Dashboard → Plugins:** Pre-Transcode (a DLL built for 10.11)
    and Intro Skipper both load. If either shows as not supported, disable it
