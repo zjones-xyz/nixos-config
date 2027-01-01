@@ -2425,10 +2425,12 @@ the full list of changes).
    first start, one way (Navidrome 0.66 converts its timestamps).
    `zfs list /tank/appdata/nixflix` names the dataset; then
    `sudo zfs snapshot -r <dataset>@pre-26.11`.
-6. [ ] **Audiobookshelf 2.38 → 3.0**, a major upgrade that drops the legacy
+6. [ ] **Audiobookshelf 2.36 → 3.0**, a major upgrade that drops the legacy
    per-user API token. BookBridge stores a token (`READING-STACK.md` §4.5): if
    it is the legacy one, make an API key first, under Settings → Users → API
-   Keys. Snapshot its state dataset too, as in step 5.
+   Keys; keys made on 2.36 keep working. Snapshot its state dataset too, as in
+   step 5. Since 2.38, a user limited to chosen libraries with none chosen
+   sees none.
 7. [ ] **Have a second resolver ready** on the client you are switching from,
    in case AdGuard 1.0 doesn't come up.
 
@@ -2441,7 +2443,8 @@ the full list of changes).
    still syncing.
 10. [ ] **nixflix:** `systemctl --failed` is empty and
    `systemctl list-units '*-ready.target'` shows every app active. Prowlarr
-   still lists its indexers and five apps, Chaptarr included.
+   still lists its indexers and five apps, Chaptarr included. Test one indexer
+   tagged for FlareSolverr, which runs on a newer Chromium.
 11. [ ] **Lidarr → Settings → Metadata:** "Tag Audio Files" is Never and
     "Scrub Existing Tags" is off.
 12. [ ] **Containers:** Test in Chaptarr's and Shelfmark's settings reaches

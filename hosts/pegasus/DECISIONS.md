@@ -2132,3 +2132,16 @@ of scope.
 *Revisit if* 12 GB per VM is too little (`homelab.evalSandbox.memoryMiB`, then
 `evalbox upgrade`), or a project has to build with Nix inside the VM, which
 needs a writable store.
+- **Cloud Hypervisor dropped from libvirtd rather than permitted** (#307).
+  nixpkgs 26.05 marked `cloud-hypervisor-53.1` insecure (GHSA-v7p5-939x-236r,
+  host file exfiltration through guest-corrupted QCOW2 metadata). Its
+  libvirtd module puts that package on `virtchd`'s PATH whether or not the
+  Cloud Hypervisor driver is used, so pegasus stopped evaluating.
+  `modules/nixos/virt-manager.nix` empties that PATH, which takes the package
+  out of the system closure. *alt:* `permittedInsecurePackages`, which keeps
+  a known-vulnerable VMM installed for a driver nothing here uses.
+  *Cost:* a `ch:///system` libvirt connection can't start guests. Every guest
+  on pegasus is `qemu:///system`. Remove the override once the libvirtd
+  module makes the driver optional or the package is fixed. 26.11 (#280)
+  ships 55.0, which isn't marked insecure, but still adds it unconditionally;
+  the override stays because nothing uses the driver.

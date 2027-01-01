@@ -448,6 +448,8 @@ Protected tier during the window, which raises rather than lowers the bar.
 
 Two services in `hosts/galactica/` are host-local units rather than nixflix
 modules, because nixpkgs ships the package and nixflix ships no module.
+(nixpkgs has its own `services.unpackerr` since 26.11; `unpackerr.nix` says why
+it isn't used.)
 
 ### Unpackerr is torrent-only
 
