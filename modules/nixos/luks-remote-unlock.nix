@@ -28,9 +28,7 @@
 #     via boot.initrd.systemd.network.links) — the flush below is name-agnostic.
 
 {
-  # systemd-based initrd — required for the SSH unlock flow.
-  boot.initrd.systemd.enable = true;
-
+  # The flow below needs the systemd initrd, the only stage 1 since 26.11.
   boot.initrd.network = {
     enable = true;
     ssh = {

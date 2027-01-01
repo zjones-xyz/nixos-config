@@ -16,6 +16,11 @@
   # yet, flip on when a wireless lab actually needs USB passthrough.
   virtualisation.spiceUSBRedirection.enable = false;
 
+  # nixpkgs' libvirtd module puts pkgs.cloud-hypervisor on virtchd's PATH
+  # unconditionally, and has marked it insecure before, which fails eval. Guests
+  # here are QEMU-only, so drop it rather than permit it. DECISIONS.md.
+  systemd.services.virtchd.path = lib.mkForce [ ];
+
   programs.virt-manager.enable = true;
 
   # libvirtd group grants access to the qemu:///system socket. Docker-group-style
