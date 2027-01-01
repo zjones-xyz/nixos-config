@@ -269,18 +269,14 @@
     environment.HUB_URL = "https://beszel.monitor.zjones.dev";
     # KEY + TOKEN, rendered below from the same two secrets galactica keeps.
     environmentFile = config.sops.templates."beszel-agent.env".path;
+    # GPU needs nothing here: the module derives GPU_COLLECTOR = nvidia-smi
+    # from videoDrivers and opens /dev/nvidia* to the unit itself.
   };
-  systemd.services.beszel-agent.serviceConfig = {
-    # The module puts the agent in `docker` whenever Docker is on, which is
-    # root-equivalent API access for a containers tab pegasus doesn't need.
-    # Without it the agent still reports host and GPU metrics.
-    SupplementaryGroups = lib.mkForce [ ];
-    # The module's private /dev hides /dev/nvidia*, so nvidia-smi finds no
-    # GPU. Real /dev, but only the two nodes nvidia-smi needs (upstream's
-    # binary-agent recipe), not a blanket device policy.
-    PrivateDevices = lib.mkForce false;
-    DeviceAllow = [ "/dev/nvidiactl rw" "/dev/nvidia0 rw" ];
-  };
+  # The module puts the agent in `docker` whenever Docker is on, which is
+  # root-equivalent API access for a containers tab pegasus doesn't need.
+  # Keep only the journal group it also adds, which per-service logs need.
+  systemd.services.beszel-agent.serviceConfig.SupplementaryGroups =
+    lib.mkForce [ "systemd-journal" ];
   # EnvironmentFile format; systemd reads it as root before dropping to the
   # unit's dynamic user, so the default root-only mode is right.
   sops.templates."beszel-agent.env".content = ''

@@ -1990,6 +1990,14 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   *Not affected by #207:* pegasus doesn't import `beszel-agent.nix`, so the
   image pin, `dockerHost` option and dropped socket mount change nothing
   here.
+  *Re-verified on 26.11 (2027-01-01, after #280).* nixpkgs `02a9f7a5` ships
+  beszel 0.21.2, level with the hub, so the version-skew caveat above is
+  moot. Its module grew `GPU_COLLECTOR`, defaulting to `nvidia-smi` when
+  `videoDrivers` has `nvidia`, and for that collector it opens
+  `char-nvidia*` to the unit and turns `PrivateDevices` off itself, so the
+  two GPU overrides are gone (nixpkgs issue 507976 is fixed there). It also
+  puts the agent in `systemd-journal` for per-service logs, so the Docker
+  override now pins the unit's groups to that one instead of emptying them.
 - **`mimeapps.list` is forced, and drift is saved, 2026-11-04.** Apps that
   "set as default" or "always open with" swap Home Manager's link for a
   plain file. The next switch then backs it up under the host's single

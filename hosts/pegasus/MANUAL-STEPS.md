@@ -1296,7 +1296,8 @@ pegasus reports to the Beszel hub on memory-alpha through nixpkgs' native
 `services.beszel.agent` (not galactica's compose module; DECISIONS.md has
 the reasoning). The agent has no Docker access on purpose, so the hub's
 containers tab stays empty for pegasus. GPU metrics come from `nvidia-smi`
-on the unit's PATH.
+on the unit's PATH. Since 26.11 (#280) the agent is beszel 0.21.2, level
+with the hub.
 
 ⚠ Steps 1–2 come before the first switch: a declared sops secret that is
 missing from the file fails activation, not eval, and the config declares
@@ -1315,16 +1316,11 @@ missing from the file fails activation, not eval, and the config declares
    hub and no `nvidia-smi`, `permission denied` or `KEY`/`TOKEN` errors.
 4. [ ] In the hub, pegasus shows up with CPU, memory, disk, network and a
    **GPU** panel for the 4070. If the GPU panel is missing and the journal
-   says `nvidia-smi` found no valid GPU data, check `ls -l /dev/nvidia*`
-   for the node names: the unit's `DeviceAllow` lists `/dev/nvidiactl` and
-   `/dev/nvidia0` only. If the agent starts before the driver has created
-   them, `systemctl restart beszel-agent` once is enough; if that recurs,
-   tell Claude so the unit gets an `After=` on the driver.
-5. [ ] If the hub reports the agent as outdated: it runs the release
-   branch's 0.18.7 against a 0.21.x hub, which the release notes say is
-   fine. Only if the hub actually refuses it is
-   `services.beszel.agent.package` from `nixpkgs-apps` worth switching on
-   (DECISIONS.md).
+   says `nvidia-smi` found no valid GPU data, the likely cause is the agent
+   starting before the driver has created `/dev/nvidia*` (the module's
+   `DeviceAllow` covers every nvidia node): `systemctl restart beszel-agent`
+   once is enough; if that recurs, tell Claude so the unit gets an `After=`
+   on the driver.
 
 ## #289 OrcaSlicer plugin under its series name — verify after the switch
 
