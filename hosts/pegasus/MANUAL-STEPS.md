@@ -1322,30 +1322,6 @@ Desktop's app-id is already verified; Ferdium's is the unverified
 3. [ ] Mid-session, quit and relaunch each by hand. Each should open on the
    current workspace, focused.
 
-## #236 PWAsForFirefox — first apps
-
-Background: DECISIONS.md, "PWAs on PWAsForFirefox".
-
-1. [ ] Switch pegasus, then install the **PWAsForFirefox** extension in
-   Firefox from addons.mozilla.org. Its setup page should report the
-   native program as installed (version 2.20.1). Don't run its "install
-   runtime" step: the Nix package already includes it.
-2. [ ] Install the first app from the extension's toolbar button while on
-   the site. Check that `firefoxpwa site list` shows it and that the app is
-   in the launcher.
-3. [ ] Launch it. The window title should be the app's name, not the page
-   title, and the toolbar should keep the system theme rather than the
-   site's colour. Check the app-id with `niri msg windows`. It should be
-   `FFPWA-<ULID>`.
-4. [ ] Optional, per app whose icon looks off: pick the icon you want
-   (e.g. from the icon theme) and run
-   `firefoxpwa site update <ULID> --icon-url "data:image/svg+xml;base64,$(base64 -w0 icon.svg)"`.
-   The launcher entry is regenerated with that icon. This takes a `data:`
-   URL because `file://` isn't accepted.
-5. [ ] Optional: a niri window rule for an app goes in
-   `niri-settings.nix`'s `window-rules`, matched on its app-id, e.g.
-   `{ matches = [ { app-id = "^FFPWA-<ULID>$"; } ]; open-on-workspace = "…"; }`.
-   That needs a PR, since the ULID is only known after step 2.
 ## #280 NixOS 26.11 — after the next switch
 
 pegasus has run 26.11 since 2026-12-12. Its driver checks are §21 steps 5–6.
@@ -1423,3 +1399,28 @@ phone. The guest, `evalbox`, proxies and filter were tested under emulation.
 18. [ ] After the next hourly btrbk run, the newest `@` snapshot has an empty
     `var/lib/eval-sandbox`.
 19. [ ] `evalbox destroy probe`.
+
+## #236 PWAsForFirefox — first apps
+
+Background: DECISIONS.md, "PWAs on PWAsForFirefox".
+
+1. [ ] Switch pegasus, then install the **PWAsForFirefox** extension in
+   Firefox from addons.mozilla.org. Its setup page should report the
+   native program as installed (version 2.20.1). Don't run its "install
+   runtime" step: the Nix package already includes it.
+2. [ ] Install the first app from the extension's toolbar button while on
+   the site. Check that `firefoxpwa site list` shows it and that the app is
+   in the launcher.
+3. [ ] Launch it. The window title should be the app's name, not the page
+   title, and the toolbar should keep the system theme rather than the
+   site's colour. Check the app-id with `niri msg windows`. It should be
+   `FFPWA-<ULID>`.
+4. [ ] Optional, per app whose icon looks off: pick the icon you want
+   (e.g. from the icon theme) and run
+   `firefoxpwa site update <ULID> --icon-url "data:image/svg+xml;base64,$(base64 -w0 icon.svg)"`.
+   The launcher entry is regenerated with that icon. This takes a `data:`
+   URL because `file://` isn't accepted.
+5. [ ] Optional: a niri window rule for an app goes in
+   `niri-settings.nix`'s `window-rules`, matched on its app-id, e.g.
+   `{ matches = [ { app-id = "^FFPWA-<ULID>$"; } ]; open-on-workspace = "…"; }`.
+   That needs a PR, since the ULID is only known after step 2.
