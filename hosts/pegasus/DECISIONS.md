@@ -2054,6 +2054,28 @@ Review surface for the autonomous authoring session that scaffolded `pegasus`
   *From `pkgs`, not `pkgsApps`:* 26.11 carries 2.6.4, the same as unstable,
   so the app lane buys nothing (`docs/NIXPKGS-APPS.md`).
 
+- **Desk UPS: NUT standalone, 2026-12-23 (#304).** `ups.nix` shuts pegasus down
+  cleanly when the desk UPS runs low. pegasus is on one of its battery outlets.
+  *Own file, not `modules/nixos/nut.nix` or `nut-client.nix`:* those are
+  hopper's server and memory-alpha's client, each for a different UPS.
+  *alt:* apcupsd, which handles APC over USB and needs no password. Rejected
+  because the rest of the fleet runs NUT.
+  *Our own low-battery limits (30% or 3 minutes), not the UPS's flag:* the
+  driver only shuts the host down when the battery is "low". Some APC BX units
+  report that falsely (networkupstools/nut#2347, seen on the BXnnnnMI
+  models). The UPS's own limit may also leave too little time. The cost is
+  that under a load heavy enough for under 3 minutes of runtime, pegasus shuts
+  down as soon as the power fails.
+  *No outlet cut-off after the shutdown (`POWERDOWNFLAG = null`):* NUT can tell
+  the UPS to switch its outlets off, so that hosts restart when power returns.
+  It's not yet recorded what else is on this UPS, and pegasus would only come
+  back to the LUKS prompt. The cost is that pegasus stays off until someone
+  starts it.
+  *Password generated on the host, not in sops:* upsd listens on loopback only
+  and nothing else uses the password.
+  *Revisit if* another machine goes on this UPS: that needs `netserver` mode
+  and a shared sops password.
+
 ## Eval sandbox (#305, 2026-12-24)
 
 `modules/nixos/eval-sandbox`, driven by `evalbox`. It runs other people's

@@ -52,10 +52,12 @@ as you have a confident cause.
   current boot's dmesg won't show the crash itself, but repeated
   thermal/MCE entries on the new boot can indicate a recurring hardware
   issue.
-- Check whether the host has UPS monitoring (memory-alpha is a NUT client via
-  `modules/nixos/nut-client.nix`; the server side is pending on galactica —
-  its `MANUAL-STEPS.md` §6). If not, power-loss is a live hypothesis —
-  check any circuit-level or smart-plug power log if one exists.
+- Check whether the host has UPS monitoring. The rack UPS is on galactica,
+  the NUT server (`hosts/galactica/configuration.nix`); memory-alpha is its
+  client via `modules/nixos/nut-client.nix`. pegasus watches its own desk UPS
+  via `hosts/pegasus/ups.nix`. On any of them: `journalctl -b -1 -u upsmon`.
+  If the host has none, power-loss is a live hypothesis — check any
+  circuit-level or smart-plug power log if one exists.
 - `sudo smartctl -a /dev/<root-disk>` — reallocated/pending sectors or
   other SMART trip flags.
 - Physically: check a KVM/BIOS POST log or EFI event log if accessible,
