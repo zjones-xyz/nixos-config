@@ -33,6 +33,7 @@
     ./borgmatic.nix
     ./homepages.nix
     ./nixflix.nix
+    ./nixflix-boot-waits.nix
     ./unpackerr.nix
     ./bazarr.nix
     ./ferdium.nix

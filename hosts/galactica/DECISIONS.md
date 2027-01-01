@@ -552,6 +552,17 @@ timeout): upstream's 90 attempts run under systemd's 90 s default, which a
 first start that migrates every database can overrun. The exit below has to
 upstream it or carry it here.
 
+*Boot waits (`nixflix-boot-waits.nix`).* Saving an indexer or an ntfy entry
+makes the app test it, so `prowlarr-indexers` needs DNS and every
+`*-notifications` unit needs ntfy, which runs on memory-alpha. nixflix orders
+them after the app's own API only, so on a reboot they can run first and fail.
+Each now waits for what it needs, for 2 minutes at most, then tries anyway.
+*alt:* ordering after AdGuard and Unbound, which are "started" before they can
+answer and say nothing about memory-alpha. *alt:* `Restart=on-failure` on the
+jobs, which would also retry every time an indexer is really down. *Cost:* if
+memory-alpha is still locked after a power cut, the ntfy jobs fail as before,
+and MANUAL-STEPS.md §12 has the command to re-run them.
+
 *What 7.1 changed for this host (#280).* Web UIs bind to loopback by default,
 so only Prowlarr and SABnzbd set `0.0.0.0`, for the containers that dial them.
 Lidarr's tag writing is off: imports are hardlinks to files that are still
