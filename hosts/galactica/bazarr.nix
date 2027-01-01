@@ -29,9 +29,10 @@ let
   mainPaths = nixflix.sonarr.mediaDirs ++ nixflix.radarr.mediaDirs;
   animePaths = nixflix.sonarr-anime.mediaDirs;
 
-  # The nixpkgs module ships none. Conservative on purpose — Bazarr is a large
-  # Python app that shells out to ffmpeg and unar; the shared set deliberately
-  # omits MemoryDenyWriteExecute, which CPython does not survive.
+  # Layered over the nixpkgs module's own hardening (mkForce below wins where
+  # keys overlap). Conservative on purpose — Bazarr is a large Python app that
+  # shells out to ffmpeg and unar; the shared set deliberately omits
+  # MemoryDenyWriteExecute, which CPython does not survive.
   hardening = import ./service-hardening.nix // {
     # ⚠ Load-bearing. Subtitles land beside the video in a library the *arrs
     # rename around; at the default 0022 a later rename cannot take them along.
@@ -43,7 +44,7 @@ in
   services.bazarr = {
     enable = true;
     inherit dataDir;
-    listenPort = port;
+    settings.general.port = port;
 
     # PRIMARY group, not supplementary: what Bazarr writes is then owned by
     # `media` with nothing having to fix it up afterwards.
@@ -89,8 +90,12 @@ in
     # the hardening above — so the twin tracks nixpkgs across channel bumps.
     # The removed keys are the ones that would carry the PRIMARY's dataDir or
     # port if upstream ever adds them; better absent than pointed at the wrong
-    # instance. The command line is restated because nixpkgs bakes dataDir and
-    # listenPort into its ExecStart.
+    # instance. The command line is restated because nixpkgs bakes dataDir
+    # into its ExecStart. Settings travel as DYNACONF_* environment, so the
+    # twin takes the primary's (analytics opt-out included) with its own port.
+    environment = config.systemd.services.bazarr.environment // {
+      DYNACONF_general__port = "@json ${toString animePort}";
+    };
     serviceConfig =
       builtins.removeAttrs config.systemd.services.bazarr.serviceConfig [
         "ExecStart"

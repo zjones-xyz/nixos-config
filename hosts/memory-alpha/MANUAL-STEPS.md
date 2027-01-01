@@ -154,6 +154,21 @@ the flake switch cannot reach itself.
    tmpfiles symlink outlives the rule that created it.
 4. [ ] `rm -rf /home/z/dockge` once satisfied nothing in it is wanted.
 
+## #280 NixOS 26.11 — owner steps around the switch
+
+Jellyfin goes 10.11 → 12.4 and its database migration is one-way: rolling the
+generation back does not roll the database back.
+
+1. [ ] **Before switching:** `sudo systemctl start borgmatic` and check the run
+   finished. `/var/lib/jellyfin` is in it.
+2. [ ] Switch, then reboot at the console or with `unlock-memory-alpha` ready.
+   systemd goes 260 → 262 and the kernel changes; root waits at LUKS.
+3. [ ] **Jellyfin → Dashboard → Plugins:** Pre-Transcode (a DLL built for 10.11)
+   and Intro Skipper both load. If either shows as not supported, disable it
+   until it has a 12.x build.
+4. [ ] Run borgmatic again and check it succeeds: it dumps `jellyfin.db` by
+   path.
+
 ## #265 Prometheus + Grafana — owner steps after first switch
 
 Nothing is needed before switching: Grafana generates its own secrets on
