@@ -7,8 +7,8 @@ adversarial review of the first draft (its findings are folded in below; the
 PR that carries this file has the review thread).
 
 Refreshed on 2026-12-25 against `main` at `5dc50c4` and against the NixOS
-26.11 upgrade branch (#280), which this plan's PR now stacks on: every item
-below is written for the fleet on 26.11. The refresh folded in the host work
+26.11 upgrade branch (#280), which this plan's PR stacked on until it merged:
+every item below is written for the fleet on 26.11. The refresh folded in the host work
 merged since the first draft; #263 finished W5 outright, #294 did most of
 W14, and the deployment decisions (6 and 10) moved. W26 was added the same
 day: VM tests for the shared modules, so a behaviour change is exercised
@@ -16,6 +16,10 @@ before a physical host runs it.
 
 Facts re-checked on 2026-12-31 against `main` at `bafc549`, the 26.11 branch
 at `c9a8be1` and the open PRs. The plan itself did not change.
+
+#280 merged on 2027-01-01 (`c615136`), so `main` is on 26.11 and this plan's
+PR is based on `main` again. #307, the last 26.05 pin bump, merged the day
+before.
 
 This supersedes the survey in #39 and the checklist in #40: both predate
 `luks-remote-unlock.nix`, the agent modules, the fleet registry (#107) and the
@@ -102,7 +106,7 @@ and the 26.11 branch; the "vs main" column records state, not conflicts.
 
 | PR | What it does | vs `main` | This plan |
 |---|---|---|---|
-| #280 | NixOS 26.11 upgrade: nixpkgs, home-manager and nix-darwin on their 26.11 branches; nixflix 7.1 from the fork's own bump (nixflix-exp#6, still an open draft; the pin is its head) | this plan's base, draft | Lands first of all. Every item below assumes it. |
+| #280 | NixOS 26.11 upgrade: nixpkgs, home-manager and nix-darwin on their 26.11 branches; nixflix 7.1 from the fork's own bump (nixflix-exp#6, merged) | merged 2027-01-01 | Done. Every item below assumes it. The hosts still have to switch: each host's `MANUAL-STEPS.md` §#280. |
 | #105 | Shared `homelab.letsencryptEmail` and `letsencryptCaServer` in all four Traefik modules | clean, marked ready for review | Merge first. W6 assumes it. |
 | #107 | Fleet registry Phase 1: `fleet/{hosts,services,lib}.nix`, `modules/nixos/fleet.nix`, generated AdGuard rewrites | clean, draft | Merge first. W7 and W12 build on it. |
 | #232 | Registry follow-ups: plane names `internal`/`private`/`public`, `docs/FLEET-REGISTRY.md` roadmap | stacked on #107, clean, draft | Merge after #107. |
@@ -140,8 +144,9 @@ waits on it. Some of it does touch files an item rewrites:
 - #113 edits `scrutiny-collector.nix` (W10); #282 edits `partdb.nix` (W7, W8);
   #247 and #251 edit `prebuild.nix` (W24).
 
-#303 (pegasus's spare HDD), #307 and #308 (stable input bumps on 26.05 and
-26.11) and #309 (a pegasus GTK fix) touch nothing an item extracts.
+#303 (pegasus's spare HDD), #308 (the stable input bump on 26.11) and #309
+(a pegasus GTK fix) touch nothing an item extracts. #307, the 26.05 bump,
+merged on 2026-12-31.
 
 Of the host work merged since the first draft, four PRs change items
 below and are folded in where they apply: #263 (Docker networks, W5), #294
@@ -700,7 +705,7 @@ repo to the upstream commit the merge brought in. Pinning discipline is
 unchanged. Do not build a `mkForce` copy of the reconciler unless upstream
 refuses the option.
 
-Where the 26.11 branch leaves this: it is on nixflix 7.1 through
+Where the 26.11 upgrade leaves this: `main` is on nixflix 7.1 through
 nixflix-exp#6, so 4.0.0's loopback-bind default is already dealt with. 7.2.0
 has since added `<app>-importlists` and `<app>-releaseprofiles`, which delete
 what is not declared, and deprecated `nixflix.sonarr-anime`, which galactica
@@ -1021,7 +1026,7 @@ graph TD
   classDef deferred fill:#f6f6f6,stroke:#aaa,stroke-dasharray:2 2,color:#555
   classDef done fill:#e4f3ea,stroke:#2f7d4f,color:#000
 
-  P280["#280 NixOS 26.11 upgrade"]:::pr
+  P280["#280 NixOS 26.11 upgrade: merged"]:::done
   P105["#105 shared LE options"]:::pr
   P107["#107 registry Phase 1"]:::pr
   P232["#232 registry follow-ups"]:::pr
